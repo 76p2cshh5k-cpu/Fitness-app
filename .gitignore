@@ -1,0 +1,21 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.aws/
+.credentials/
+*.log
+~$*
+
+# Local tooling, reference project and independent vendor checkout
+/.agents/
+/.codex/
+/Ringgage/
+/vendor/react-bits/

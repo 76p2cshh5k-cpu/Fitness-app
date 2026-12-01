@@ -1,0 +1,9 @@
+Repast sample meal photographs
+
+These five illustrative photographs were generated for the prototype using OpenAI image generation. They depict sample plates and do not document a vendor, an actual serving size, or a nutrient measurement.
+
+inasal.webp — Chicken inasal with garlic rice, cucumber and calamansi
+adobo.webp — Chicken adobo with white rice and pechay
+tuna.webp — Sautéed tuna with fried egg, rice and tomato
+tofu.webp — Tofu and vegetables with white rice
+breakfast.webp — Longganisa, fried egg, garlic rice and tomato
