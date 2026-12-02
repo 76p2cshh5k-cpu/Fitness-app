@@ -1,5 +1,6 @@
 // Compact outline icons, drawn on a shared 24 px grid.
 const paths = {
+  calculate: '<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8 7h8M8 11h2m4 0h2m-8 4h2m4 0h2m-8 3h2m4 0h2"/>',
   today: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
   discover: '<circle cx="12" cy="12" r="9"/><path d="m16 8-2.7 5.3L8 16l2.7-5.3Z"/>',
   nutrition: '<path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18m11 0v-8h-3c0-5 1-9 4-10v18"/>',

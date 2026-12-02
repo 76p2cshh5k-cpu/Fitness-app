@@ -2,7 +2,7 @@ import {campusFor} from './campuses.js';
 import {mealBalance} from './model.js';
 import { icon } from './icons.js';
 import { money, num, percent, esc, totals, energy, food, timeText, routines, matches, defaultFilters } from './model.js';
-const navItems = [['today', 'Today'], ['discover', 'Discover'], ['nutrition', 'Nutrition'], ['train', 'Train'], ['plan', 'Plan']];
+const navItems = [['today', 'Today'], ['discover', 'Discover'], ['nutrition', 'Nutrition'], ['train', 'Train'], ['plan', 'Plan'], ['calculate', 'Calculate']];
 const mark = `<img class="mark" src="assets/mark.svg" width="34" height="34" alt="">`;
 const brand = `${mark}<span class="wordmark">Repast</span>`;
 const nav = (page, mobile = false) => navItems.map(([id, name]) => `<a href="#${id}" class="nav-item ${id === page ? 'selected' : ''}" ${id === page ? 'aria-current="page"' : ''}>${icon(id, mobile ? 21 : 17)}<span>${name}</span></a>`).join('');

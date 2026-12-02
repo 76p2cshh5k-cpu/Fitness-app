@@ -1,3 +1,4 @@
+import { calculator, calculatorResult, newCalculator, editMeasurement, calculateMaintenance, dailyEstimate } from './calculator.js';
 import {campuses,campusFor,nearbyCampus} from './campuses.js';
 import { hydrationForm, budgetForm, updateAllocation, guide, goalOptions, balanceText } from './preferences.js';
 import { mealBalance, budgetWarning, movements } from './model.js';
@@ -41,6 +42,7 @@ function detectCampus(button) {
 const initialUI = () => ({
   page: 'today',
   filters: defaultFilters(),
+  calculator: newCalculator(),
   map: 'list',
   more: false,
   quick: 'all',
@@ -102,7 +104,7 @@ function current() {
     page = 'progress';
     history.replaceState(null, '', '#progress');
   }
-  return ['today', 'discover', 'nutrition', 'train', 'activity', 'plan', 'progress', 'welcome'].includes(page) ? page : 'today';
+  return ['today', 'discover', 'nutrition', 'train', 'activity', 'plan', 'calculate', 'progress', 'welcome'].includes(page) ? page : 'today';
 }
 function go(page) {
   if (current() === page) {
@@ -135,6 +137,7 @@ function render() {
     train: 'Train',
     activity: 'Activity',
     plan: 'Plan',
+    calculate: 'Calculate',
     progress: 'Progress',
     welcome: 'Welcome'
   }[u.page]}`;
@@ -147,6 +150,7 @@ function render() {
     train: () => train(s),
     activity: () => activity(s, u),
     plan: () => plan(s),
+    calculate: () => calculator(u.calculator, s.profile),
     progress: () => progress(s, u),
     welcome
   }[u.page]();
@@ -294,11 +298,23 @@ function applyFilter(el) {
   });
 }
 document.addEventListener('input', e => {
+  if (e.target.form?.id === 'calc-form') {
+    const hadEstimate = u.calculator.estimate !== null;
+    editMeasurement(u.calculator, e.target.name, e.target.value);
+    if (hadEstimate) $('#calc-result').innerHTML = calculatorResult(u.calculator, s.profile);
+    $('#calc-error').textContent = '';
+  }
   if(e.target.form?.id==='budget-form') updateAllocation(e.target.form,s);
   if (e.target.matches('input[data-filter]')) applyFilter(e.target);
 });
 document.addEventListener('change', e => {
   const el = e.target;
+  if (el.id === 'calc-goal') {
+    u.calculator.goal = el.value;
+    $('#calc-result').innerHTML = calculatorResult(u.calculator, s.profile);
+    $('#calc-goal').focus({preventScroll:true});
+    return;
+  }
   if (el.matches('select[data-filter]')) {
     applyFilter(el);
     return;
@@ -348,6 +364,17 @@ document.addEventListener('submit', e => {
     form.elements.name.setCustomValidity('Enter a name.');
     form.elements.name.reportValidity();
     form.elements.name.oninput = () => form.elements.name.setCustomValidity('');
+    return;
+  }
+  if (form.id === 'calc-form') {
+    const d = u.calculator;
+    d.estimate = calculateMaintenance(d);
+    if (d.estimate === null) {
+      $('#calc-error').textContent = 'Enter a height from 100 to 250 cm (about 3 ft 3.4 in to 8 ft 2.4 in) and a weight from 30 to 350 kg.';
+      return;
+    }
+    $('#calc-result').innerHTML = calculatorResult(d, s.profile);
+    $('#calc-output-title').focus();
     return;
   }
   if (form.id === 'budget-form') {
@@ -403,6 +430,22 @@ document.addEventListener('click', e => {
     v = el.dataset.val,
     id = el.dataset.id;
   switch (a) {
+    case 'calc-unit':
+      if (u.calculator.unit !== v) {
+        u.calculator.unit = v;
+        render();
+        main.querySelector('[data-act="calc-unit"][aria-pressed="true"]').focus({preventScroll:true});
+      }
+      break;
+    case 'apply-calculation': {
+      const target = dailyEstimate(u.calculator.estimate, u.calculator.goal);
+      if (target && target.kcal <= 6000) {
+        Object.assign(s.profile, target);
+        changed('Daily nutrition targets updated.');
+        $('#calc-output-title').focus({preventScroll:true});
+      }
+      break;
+    }
     case 'dismiss':
       clearNotice();
       break;
