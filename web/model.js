@@ -11,15 +11,18 @@ export const meals = [{
   gate: 'Dapitan',
   stall: 'Sample stall A',
   min: 6,
+  from: '10:00',
   until: '5:30 PM',
   cat: 'Rice plate',
   goals: ['Build muscle', 'Maintain weight'],
   portion: '1 cup rice, one bone-in chicken piece and sauce',
+  allergenFlags: ['Soy', 'Gluten-containing cereals (including wheat)'],
+  diets: ['Dairy-free', 'High-protein'],
   ingredients: 'Chicken, white rice, soy sauce, vinegar, garlic, bay leaf and oil.',
   method: 'Standard portion estimate',
   source: 'The concept brief matches a comparable cooked portion and subtracts the bone. Edible meat and sauce vary.',
   confidence: 'Moderate',
-  checked: 'Monday, 4:30 PM',
+  checked: 'Sample check, 4:30 PM',
   img: 'adobo',
   x: 26,
   y: 20
@@ -35,15 +38,18 @@ export const meals = [{
   gate: 'Dapitan',
   stall: 'Sample stall B',
   min: 8,
+  from: '09:00',
   until: '6:00 PM',
   cat: 'Rice bowl',
   goals: ['Build muscle', 'Maintain weight', 'Fat loss'],
   portion: '1 cup rice, a scoop of sautéed tuna and one egg',
+  allergenFlags: ['Fish', 'Eggs'],
+  diets: ['Pescatarian', 'Flexitarian', 'Dairy-free', 'Mediterranean-style', 'High-protein'],
   ingredients: 'Tuna, egg, rice, onion and cooking oil.',
   method: 'Calculated from recipe',
   source: 'The concept brief divides a sample recipe and cooked yield by plated weight. Scoop sizes vary.',
   confidence: 'Moderate',
-  checked: 'Monday, 4:15 PM',
+  checked: 'Sample check, 4:15 PM',
   sodium: [450, 650],
   img: 'tuna',
   x: 54,
@@ -60,15 +66,18 @@ export const meals = [{
   gate: 'P. Noval',
   stall: 'Sample grill C',
   min: 9,
+  from: '11:00',
   until: '7:00 PM',
   cat: 'Rice plate',
   goals: ['Build muscle', 'Fat loss'],
   portion: 'One grilled chicken portion, rice and calamansi',
+  allergenFlags: [],
+  diets: ['Flexitarian', 'Dairy-free', 'High-protein'],
   ingredients: 'Chicken, rice, calamansi, annatto, garlic and oil.',
   method: 'Standard portion estimate',
   source: 'Illustrative recipe model for a grilled chicken plate. Edible yield varies by cut.',
   confidence: 'Illustrative',
-  checked: 'Sample Monday',
+  checked: 'Sample check',
   img: 'inasal',
   x: 19,
   y: 64
@@ -84,16 +93,18 @@ export const meals = [{
   gate: 'Lacson',
   stall: 'Sample kitchen D',
   min: 9,
+  from: '10:00',
   until: '6:30 PM',
   cat: 'Rice bowl',
   goals: ['Fat loss', 'Maintain weight'],
   portion: 'One bowl of tofu, mixed vegetables and rice',
+  allergenFlags: ['Soy'],
+  diets: ['Plant-based', 'Vegan', 'Vegetarian', 'Pescatarian', 'Flexitarian', 'Dairy-free', 'Mediterranean-style'],
   ingredients: 'Tofu, cabbage, carrots, rice, garlic and vegetable oil.',
   method: 'Standard portion estimate',
   source: 'Illustrative recipe model for one plant-based rice bowl. Tofu and oil portions can vary.',
   confidence: 'Illustrative',
-  checked: 'Sample Monday',
-  veg: true,
+  checked: 'Sample check',
   img: 'tofu',
   x: 85,
   y: 42
@@ -109,19 +120,46 @@ export const meals = [{
   gate: 'España',
   stall: 'Sample silogan E',
   min: 12,
+  from: '06:00',
   until: '11:00 AM',
   cat: 'Breakfast',
   goals: ['Maintain weight', 'Build muscle'],
   portion: 'One egg, a small meat serving and garlic rice',
+  allergenFlags: ['Eggs'],
+  diets: [],
   ingredients: 'Egg, marinated meat, garlic rice and cooking oil.',
   method: 'Standard portion estimate',
   source: 'Illustrative recipe model. Breakfast serving sizes and meat preparation vary.',
   confidence: 'Illustrative',
-  checked: 'Sample Monday',
+  checked: 'Sample check',
   img: 'breakfast',
   x: 60,
   y: 80
 }].map(meal => ({ ...meal, campus: 'ust' }));
+// Positive matches describe the sample recipe. Keep unverified categories untagged.
+export const diets = ['Any diet', 'Plant-based', 'Vegan', 'Vegetarian', 'Pescatarian',
+  'Flexitarian', 'Mediterranean-style', 'High-protein', 'Low-carb', 'Keto', 'Paleo',
+  'Dairy-free', 'Gluten-free', 'Halal', 'Kosher'];
+// Ingredient-based discovery only; these tags do not contribute measured amounts to the diary.
+export const mineralSources = {
+  Zinc: ['Chicken', 'Egg'],
+  Iron: ['Tofu', 'Chicken'],
+  Selenium: ['Tuna', 'Egg'],
+  Magnesium: ['Tofu']
+};
+export function mineralIngredient(meal, mineral) {
+  const ingredients=meal.ingredients.toLowerCase().split(',').map(i=>i.trim());
+  return (mineralSources[mineral] || []).find(source=>ingredients.includes(source.toLowerCase()));
+}
+export function localGreeting(date = new Date()) {
+  const hour = date.getHours();
+  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+}
+export const commonAllergens = [
+  'Milk', 'Eggs', 'Fish', 'Crustaceans', 'Molluscs', 'Peanuts', 'Tree nuts',
+  'Soy', 'Gluten-containing cereals (including wheat)', 'Sesame', 'Celery',
+  'Mustard', 'Lupin', 'Sulphites'
+];
 export const snack = {
   id: 'packed',
   name: 'Packed merienda',
@@ -178,20 +216,21 @@ export const defaultFilters = () => ({
   goal: 'Any goal',
   calMin: 0,
   calMax: 900,
-  macro: 'Any macros',
-  micro: 'Any coverage',
+  macro: 'Any nutrient',
   cat: 'All meals',
-  size: 'Any portion',
-  servings: 1,
+  allergen: '',
   gate: 'All gates',
-  hours: 'Serving at 5 PM',
+  hours: 'All sample hours',
   walk: 15,
   diet: 'Any diet',
-  source: 'All estimates',
   sort: 'Best overall fit',
   saved: false
 });
 export const seed = () => ({
+  day: localDay(),
+  firstDay: localDay(),
+  history: {},
+  steps: 6420,
   profile: {
     name: 'Jerald',
     budget: 250,
@@ -250,13 +289,23 @@ export const seed = () => ({
   workouts: []
 });
 const key = 'baonfit.interview.v1';
-export function read() {
-  try {
-    const s = JSON.parse(localStorage.getItem(key));
-    return s && Array.isArray(s.entries) && s.profile && Array.isArray(s.habits) ? {...s, limits:s.limits || {}, reminder:{...reminderDefaults(), ...s.reminder}} : seed();
-  } catch {
-    return seed();
+export function read(fallback) {
+  let stored;
+  try { stored = JSON.parse(localStorage.getItem(key)); } catch { /* Storage is optional. */ }
+  const valid = stored && Array.isArray(stored.entries) && stored.profile && Array.isArray(stored.habits);
+  const state = valid ? stored : fallback || seed();
+  const migration = !state.day;
+  if (migration) {
+    state.day = state.firstDay = localDay();
+    state.history = {};
+    state.steps = 6420;
+    for (const workout of state.workouts) workout.day = state.day;
   }
+  state.limits ??= {};
+  state.reminder ??= reminderDefaults();
+  const rolled = advanceDay(state);
+  if (!valid || migration || rolled) save(state);
+  return state;
 }
 export function save(state) {
   try {
@@ -280,14 +329,47 @@ export function totals(entries) {
     kcal: 0
   });
 }
-export const daysAgo = offset => new Date(Date.UTC(2026, 10, 30 - offset, 12));
-export function dateLabel(offset, options) {
-  return daysAgo(offset).toLocaleDateString('en-PH', {
-    timeZone: 'UTC',
-    ...options
-  });
+export function localDay(date = new Date()) {
+  return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
 }
-export function historyDay(offset) {
+export function daysAgo(offset, base = localDay()) {
+  const date = new Date(base + 'T12:00:00');
+  date.setDate(date.getDate() - offset);
+  return date;
+}
+export function dateLabel(offset, options, base) {
+  return daysAgo(offset,base).toLocaleDateString('en-PH',options);
+}
+const ordinal = key => Date.parse(key+'T00:00:00Z') / 86400000;
+export const historyDepth = s => Math.max(13, ordinal(s.day)-ordinal(s.firstDay)+13);
+export const todayWorkouts = s => s.workouts.filter(w=>w.day===s.day).length;
+
+export function advanceDay(s, today=localDay()) {
+  if (s.day===today) return false;
+  s.history[s.day]={
+    entries:s.entries, water:s.water, steps:s.steps, budget:s.profile.budget,
+    profile:{...s.profile}, workouts:todayWorkouts(s),
+    habits:s.habits.filter(h=>h.done).length, habitTotal:s.habits.length,
+    completedHabits:s.habits.filter(h=>h.done).map(h=>h.id)
+  };
+  const previous=s.history[today];
+  s.day=today;
+  s.entries=previous?.entries || [];
+  s.water=previous?.water || 0;
+  s.steps=previous?.steps || 0;
+  for (const habit of s.habits) habit.done=previous?.completedHabits?.includes(habit.id) || false;
+  delete s.history[today];
+  if (s.reminder.enabled) s.reminder.due=Date.now()+s.reminder.minutes*60000;
+  return true;
+}
+export function historyDay(s, offset) {
+  const key=localDay(daysAgo(offset,s.day));
+  if (s.history[key]) return s.history[key];
+  const sampleOffset=ordinal(s.firstDay)-ordinal(key);
+  if (sampleOffset>0 && sampleOffset<=13) return {...sampleDay(sampleOffset), sample:true};
+  return {entries:[],water:0,steps:0,workouts:0,habits:0,habitTotal:0,budget:s.profile.budget,empty:true};
+}
+function sampleDay(offset) {
   const entries = [{
     id: 'hb',
     food: 'breakfast',
@@ -336,37 +418,40 @@ export const esc = s => String(s).replace(/[&<>"']/g, c => ({
   '"': '&quot;',
   "'": '&#39;'
 })[c]);
+export const servingTimes = ['All sample hours', ...Array.from({length: 14}, (_,i) =>
+  String(i+6).padStart(2,'0') + ':00')];
 export function servingAt(m, time, walk = 0) {
   const [clock, period] = m.until.split(' '),
     [h, min] = clock.split(':').map(Number);
   const cutoff = (h % 12 + (period === 'PM' ? 12 : 0)) * 60 + min;
   const [hour, minute] = time.split(':').map(Number);
-  return hour * 60 + minute + walk <= cutoff;
+  const [openHour, openMinute] = m.from.split(':').map(Number);
+  const arrival = hour * 60 + minute + walk;
+  return arrival >= openHour * 60 + openMinute && arrival <= cutoff;
 }
 export function matches(state, filters) {
   const q = filters;
-  const qty = q.servings;
   const remaining = state.profile.budget - totals(state.entries).price;
   function eligible(m) {
     if (m.campus !== (state.campus || 'ust')) return false;
-    const cost = m.price * qty;
-    const protein = m.low * qty;
-    const calories = energy(m) * qty;
+    const cost = m.price;
+    const protein = m.low;
+    const calories = energy(m);
     if (cost > q.cap || protein < q.protein || calories < q.calMin || calories > q.calMax) return false;
-    if (m.min > q.walk || q.hours !== 'All sample hours' && !servingAt(m, '17:00', m.min)) return false;
+    if (m.min > q.walk || q.hours !== 'All sample hours' && !servingAt(m, q.hours, m.min)) return false;
     if (q.goal !== 'Any goal' && !goalFit(m, q.goal)) return false;
     if (q.gate !== 'All gates' && m.gate !== q.gate) return false;
     if (q.cat !== 'All meals' && m.cat !== q.cat) return false;
-    if (q.macro === 'Lower fat' && m.f * qty > 14) return false;
+    if (Object.hasOwn(mineralSources,q.macro) && !mineralIngredient(m,q.macro)) return false;
+    if (q.macro === 'Fewer carbs' && m.c > 50) return false;
+    if (q.macro === 'Lower fat' && m.f > 14) return false;
     if (q.macro === 'More protein' && protein < 20) return false;
-    if (q.micro !== 'Any coverage' && !m.sodium) return false;
-    if (q.diet !== 'Any diet' && !m.veg) return false;
-    if (q.size !== 'Any portion' && q.size === 'Bowl' !== (m.cat === 'Rice bowl')) return false;
-    if (q.source !== 'All estimates' && m.method !== 'Calculated from recipe') return false;
+    if (q.diet !== 'Any diet' && !m.diets.includes(q.diet)) return false;
+    if (q.allergen && (!m.allergenFlags || m.allergenFlags.includes(q.allergen))) return false;
     return !q.saved || state.saved.includes(m.id);
   }
   function fit(m) {
-    const withinBudget = m.price * qty <= remaining ? 5 : 0;
+    const withinBudget = m.price <= remaining ? 5 : 0;
     const goalMatch = goalFit(m, state.profile.goal) ? 2 : 0;
     const walkMatch = m.min <= 10 ? 1 : 0;
     return withinBudget + goalMatch + walkMatch + m.low / m.price;

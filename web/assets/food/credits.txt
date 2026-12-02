@@ -1,4 +1,4 @@
-Repast sample meal photographs
+Tracked sample meal photographs
 
 These five illustrative photographs were generated for the prototype using OpenAI image generation. They depict sample plates and do not document a vendor, an actual serving size, or a nutrient measurement.
 

@@ -458,16 +458,6 @@ main {
   padding:0 16px;
 }
 
-.hero-caption {
-  position:absolute;
-  bottom:13px;
-  right:14px;
-  color:#fff;
-  background:#14241bd9;
-  padding:3px 9px;
-  border-radius:7px;
-  font-size:11px;
-}
 
 .nutrition-card,.surface,.support,.meal-card,.search-panel,.progress-intro {
   background:var(--surface);
@@ -2241,12 +2231,6 @@ dialog::backdrop {
   .hero-shade {
     background:linear-gradient(90deg,#123e2d 1%,rgba(18,62,45,.98) 29%,rgba(18,62,45,.82) 50%,rgba(18,62,45,.1) 80%);
   }
-  .hero-caption {
-    font-size:9px;
-    padding:2px 6px;
-    bottom:8px;
-    right:9px;
-  }
   .nutrition-card {
     padding:11px 13px 10px;
     gap:6px;
@@ -2601,8 +2585,6 @@ body[data-page=welcome] main {
 .coverage-empty {padding:24px}.coverage-empty h2 {font-size:22px}.coverage-empty p {color:var(--muted);margin:8px 0 16px}
 .budget-row {text-align:left;width:100%;min-height:48px}
 .budget-row>div small,.cap-balance {font-weight:650}
-.meal-balances {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px}
-.meal-balances button {display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:2px 6px;min-height:44px;border-bottom:1px solid var(--line);font-size:12px}
 .over-limit,.over-limit strong,.over-limit strong small {color:var(--over-ink);--warm-ink:var(--over-ink)}
 :root {--over-ink:#923b22}
 :root[data-theme=dark] {--over-ink:#ffba9a}

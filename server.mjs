@@ -24,7 +24,7 @@ const server = createServer(async (req, res) => {
 });
 server.on('error', err => { console.error(err.message); process.exitCode = 1; });
 server.listen(port, host, () => {
-  console.log('Repast on this Mac: http://127.0.0.1:' + port);
+  console.log('Tracked on this Mac: http://127.0.0.1:' + port);
   if (host === '0.0.0.0') {
     const addresses = Object.values(networkInterfaces()).flat().filter(a => a?.family === 'IPv4' && !a.internal);
     for (const a of addresses) console.log('Same Wi-Fi phone preview: http://' + a.address + ':' + port);

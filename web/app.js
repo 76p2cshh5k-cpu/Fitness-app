@@ -1,11 +1,12 @@
 import { calculator, calculatorResult, newCalculator, editMeasurement, calculateMaintenance, dailyEstimate } from './calculator.js';
+import {localGreeting,localDay,dateLabel,historyDepth} from './model.js';
 import {campuses,campusFor,nearbyCampus} from './campuses.js';
 import { hydrationForm, budgetForm, updateAllocation, guide, goalOptions, balanceText } from './preferences.js';
 import { mealBalance, budgetWarning, movements } from './model.js';
 import { icon } from './icons.js';
 import { esc, meals, food, totals, energy, money, num, timeText, routines, uid, read, save, seed, goals, defaultFilters, sections } from './model.js';
 import { nav, brand, header, btn, ib, link, options, home, photo } from './ui.js';
-import { goalHint, discovery, results, mealSheet, diary } from './meals.js';
+import { searchTimeLabel, goalHint, discovery, results, mealSheet, diary } from './meals.js';
 import { train, activity, progress, plan, duration } from './fitness.js';
 let s = read();
 const systemScheme = matchMedia('(prefers-color-scheme: dark)');
@@ -17,6 +18,7 @@ function applyAppearance() {
 systemScheme.addEventListener('change',applyAppearance);
 let locationRequest = 0;
 function selectCampus(id, method = 'manual') {
+  syncDay();
   s.campusMethod=method;
   s.campus=campusFor(id).id;
   closeSheet(); changed('Search area updated.');
@@ -41,8 +43,8 @@ function detectCampus(button) {
 }
 const initialUI = () => ({
   page: 'today',
-  filters: defaultFilters(),
   calculator: newCalculator(),
+  filters: defaultFilters(),
   map: 'list',
   more: false,
   quick: 'all',
@@ -70,6 +72,7 @@ async function useGrantedLocation() {
     if (permission.state!=='granted' || !eligible()) return;
     navigator.geolocation.getCurrentPosition(({coords})=>{
       if (!eligible() || coords.accuracy>250) return;
+      syncDay();
       s.campus=nearbyCampus(coords);s.campusMethod='device';commit();render();
     },()=>{}, {timeout:9000,maximumAge:60000});
   } catch { /* Manual selection remains available on browsers without permission queries. */ }
@@ -130,7 +133,7 @@ function render() {
   if (!u.choseCap) u.filters.cap = budgetCap();
   else if(u.budgetCat) u.filters.cap=Math.min(u.filters.cap,budgetCap());
   applyAppearance();
-  document.title = `Repast · ${{
+  document.title = `Tracked · ${{
     today: 'Today',
     discover: 'Fuel Optimizer',
     nutrition: 'Nutrition diary',
@@ -163,7 +166,7 @@ function render() {
   }
 }
 function welcome() {
-  return `<section class="welcome"><div class="welcome-img">${photo(food('inasal'), '', 'eager')}<span class="welcome-brand">${brand}</span></div><div class="welcome-copy"><h1>Eat well.<br>Train strong.<br><em>Spend wisely.</em></h1><p>Find a meal near UST that fits your baon and your protein goal. Log it alongside your training day.</p>${link('Enter Repast', 'today', 'btn primary')}${btn('Set my targets', 'profile', '', 'textbtn')}<small>Interactive concept · Illustrative UST-area listings</small></div></section>`;
+  return `<section class="welcome"><div class="welcome-img">${photo(food('inasal'), '', 'eager')}<span class="welcome-brand">${brand}</span></div><div class="welcome-copy"><h1>Eat well.<br>Train strong.<br><em>Spend wisely.</em></h1><p>Find a meal near UST that fits your baon and your protein goal. Log it alongside your training day.</p>${link('Enter Tracked', 'today', 'btn primary')}${btn('Set my targets', 'profile', '', 'textbtn')}<small>Interactive concept · Illustrative UST-area listings</small></div></section>`;
 }
 function closeSheet() {
   locationRequest++;
@@ -208,7 +211,7 @@ function drawSheet() {
     return;
   }
   if (kind === 'settings') {
-    sheet.innerHTML = sheetHead('Profile & settings') + `<div class="sheet-content"><div class="profile-id"><span class="avatar">${esc(profile.name[0])}</span><div><b>${esc(profile.name)}</b><small>${esc(profile.goal)} · ${campusFor(s.campus).label}</small></div></div><fieldset class="appearance-picker"><legend>Appearance</legend><div class="seg">${['light','dark','system'].map(mode=>`<label><input type="radio" name="appearance" value="${mode}" ${s.theme===mode?'checked':''}><span>${mode[0].toUpperCase()+mode.slice(1)}</span></label>`).join('')}</div></fieldset>${[['profile', 'target', 'Daily targets'], ['progress', 'progress', 'Your progress'], ['welcome', 'discover', 'Welcome to Repast'], ['reset', 'reset', 'Reset interview demo']].map(([a, ic, l]) => `<button class="settings-row" data-act="${a}">${icon(ic, 19)}<b>${l}</b>${icon('next', 17)}</button>`).join('')}<p class="fine">Sample Monday, 30 November 2026. Changes are saved in this browser.</p></div>`;
+    sheet.innerHTML = sheetHead('Profile & settings') + `<div class="sheet-content"><div class="profile-id"><span class="avatar">${esc(profile.name[0])}</span><div><b>${esc(profile.name)}</b><small>${esc(profile.goal)} · ${campusFor(s.campus).label}</small></div></div><fieldset class="appearance-picker"><legend>Appearance</legend><div class="seg">${['light','dark','system'].map(mode=>`<label><input type="radio" name="appearance" value="${mode}" ${s.theme===mode?'checked':''}><span>${mode[0].toUpperCase()+mode.slice(1)}</span></label>`).join('')}</div></fieldset>${[['profile', 'target', 'Daily targets'], ['progress', 'progress', 'Your progress'], ['welcome', 'discover', 'Welcome to Tracked'], ['reset', 'reset', 'Reset interview demo']].map(([a, ic, l]) => `<button class="settings-row" data-act="${a}">${icon(ic, 19)}<b>${l}</b>${icon('next', 17)}</button>`).join('')}<p class="fine">${dateLabel(0,{weekday:'long',month:'long',day:'numeric',year:'numeric'})}. Changes are saved in this browser.</p></div>`;
     return;
   }
   if (kind === 'reset') {
@@ -288,7 +291,8 @@ function changed(msg) {
 function applyFilter(el) {
   const key = el.dataset.filter;
   if (key === 'cap') u.choseCap = true;
-  u.filters[key] = ['cap', 'protein', 'calMin', 'calMax', 'walk', 'servings'].includes(key) ? Number(el.value) : el.value;
+  u.filters[key] = ['cap', 'protein', 'calMin', 'calMax', 'walk'].includes(key) ? Number(el.value) : el.value;
+  if (key === 'hours') $('#search-time').textContent=searchTimeLabel(el.value);
   if (key === 'goal') $('#goal-hint').outerHTML=goalHint(el.value);
   if (key === 'cap') $('#cap-value').textContent = money(u.filters.cap);
   const restoreSort = key === 'sort';
@@ -517,7 +521,7 @@ document.addEventListener('click', e => {
       render();
       break;
     case 'meal':
-      openMeal(id, u.page === 'discover' ? u.filters.servings : 1);
+      openMeal(id);
       break;
     case 'save':
       {
@@ -620,7 +624,7 @@ document.addEventListener('click', e => {
       }
     case 'day-prev':
     case 'day-next':
-      u.day = Math.max(0, Math.min(13, u.day + (a === 'day-prev' ? 1 : -1)));
+      u.day = Math.max(0, Math.min(historyDepth(s), u.day + (a === 'day-prev' ? 1 : -1)));
       render();
       break;
     case 'choose-stop':
@@ -684,6 +688,7 @@ document.addEventListener('click', e => {
           sets = active?.sets.filter(x => x.done);
         if (!sets?.length) return;
         s.workouts.unshift({
+          day:s.day,
           name: active.name,
           ms: Date.now() - active.start,
           count: sets.length,
@@ -728,7 +733,9 @@ window.addEventListener('hashchange', () => {
 });
 window.addEventListener('storage', e => {
   if (e.key === 'baonfit.interview.v1') {
-    s = read();
+    const oldDay=s.day;
+    s = read(s);
+    if(oldDay!==s.day){clearNotice();u.day=u.chartDay=u.activityDay=0;u.choseCap=false;}
     closeSheet();
     render();
   }
@@ -742,7 +749,29 @@ function checkReminder() {
   restartReminder();commit();show('drink');
 }
 document.addEventListener('visibilitychange',checkReminder);
+function syncDay() {
+  if (s.day===localDay()) return;
+  s=read(s);
+  clearNotice();
+  closeSheet();
+  u.day=u.chartDay=u.activityDay=0;
+  u.choseCap=false;
+  render();
+}
+function scheduleMidnight() {
+  const midnight=new Date();
+  midnight.setHours(24,0,0,0);
+  setTimeout(()=>{syncDay();scheduleMidnight()},Math.max(1,midnight.getTime()-Date.now()));
+}
+scheduleMidnight();
+window.addEventListener('pageshow',syncDay);
+window.addEventListener('focus',syncDay);
+document.addEventListener('visibilitychange',syncDay,true);
+for(const type of ['click','input','change','submit']) document.addEventListener(type,syncDay,true);
 setInterval(() => {
+  syncDay();
+  const greeting = document.getElementById('local-greeting');
+  if (greeting && greeting.textContent !== localGreeting()) greeting.textContent = localGreeting();
   checkReminder();
   if (!s.active) return;
   const a = s.active;

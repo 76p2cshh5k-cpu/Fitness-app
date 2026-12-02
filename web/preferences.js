@@ -12,7 +12,7 @@ export function hydrationForm(s) {
     <label class="field">Daily water target (mL)<input type="number" name="target" min="250" max="6000" required value="${s.profile.water}"></label>
     <label class="reminder-toggle"><span>Remind me to drink water</span><input type="checkbox" name="enabled" ${r.enabled?'checked':''}></label>
     <label class="field" id="interval-field" ${r.enabled?'':'hidden'}>Reminder interval<select name="minutes">${[[30,'Every 30 minutes'],[60,'Every hour'],[120,'Every 2 hours']].map(([n,label])=>`<option value="${n}" ${n===r.minutes?'selected':''}>${label}</option>`).join('')}</select></label>
-    <small>Reminders appear in Repast until you reach your daily target.</small><button class="btn primary">Save hydration settings</button></form>`;
+    <small>Reminders appear in Tracked until you reach your daily target.</small><button class="btn primary">Save hydration settings</button></form>`;
 }
 
 export function budgetForm(s) {
