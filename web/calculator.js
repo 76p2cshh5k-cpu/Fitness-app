@@ -1,7 +1,7 @@
 import { esc, num } from './model.js';
 import { title } from './ui.js';
 
-const activities = [
+export const activities = [
   ['sedentary', 'Sedentary · little exercise', 1.2],
   ['light', 'Light · exercise 1–3 days a week', 1.375],
   ['moderate', 'Moderate · exercise 3–5 days a week', 1.55],

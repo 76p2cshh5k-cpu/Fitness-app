@@ -2,7 +2,7 @@ import {localGreeting} from './model.js';
 import {dateLabel,todayWorkouts} from './model.js';
 import {campusFor} from './campuses.js';
 import { icon } from './icons.js';
-import { money, num, percent, esc, totals, energy, food, timeText, routines, matches, defaultFilters } from './model.js';
+import { money, num, percent, esc, totals, energy, timeText, routines, matches, mealPickFilters } from './model.js';
 const navItems = [['today', 'Today'], ['discover', 'Discover'], ['nutrition', 'Nutrition'], ['train', 'Train'], ['plan', 'Plan'], ['calculate', 'Calculate']];
 const mark = `<img class="mark" src="assets/mark.svg" width="34" height="34" alt="">`;
 const brand = `${mark}<span class="wordmark">Tracked</span>`;
@@ -18,35 +18,66 @@ const heading = (name, action = '', sub = '') => `<div class="section-head"><div
 const options = (items, current) => items.map(i => `<option${String(i) === String(current) ? ' selected' : ''}>${esc(i)}</option>`).join('');
 const bar = (value, goal, cls = '') => `<span class="bar ${cls}" aria-hidden="true"><i style="--fill:${percent(value, goal)}%"></i></span>`;
 const photo = (m, cls = '', loading = 'lazy') => `<img class="${cls}" src="assets/food/${m.img}.webp" loading="${loading}" alt="Illustrative ${esc(m.name.toLowerCase())}">`;
-function card(m, s, qty = 1) {
+export const logButton = m => btn('Log 1 serving','quick-log','plus','btn quiet quick-log',`data-id="${m.id}" aria-label="Log 1 serving of ${esc(m.name)}"`);
+function card(m, s, {quickLog = false, compact = false} = {}) {
   const saved = s.saved.includes(m.id);
-  return `<article class="meal-card"><button data-act="meal" data-id="${m.id}" aria-label="View ${m.name}" aria-description="${money(m.price * qty)} for ${qty} serving(s), ${m.low * qty} to ${m.high * qty} grams protein, ${m.min} minute walk, serving until ${m.until}." class="card-click"><div class="card-image">${photo(m, '', 'eager')}<span class="price">${money(m.price * qty)}</span></div><div class="card-body"><span class="card-location">${icon('pin', 13)} ${m.gate} <i>·</i> ${m.min} min walk</span><h3>${m.name}</h3><div class="food-stats"><span>${icon('protein', 15)} Est. ${m.low * qty}–${m.high * qty} g protein</span><span>${icon('fire', 15)} ~${energy(m) * qty} kcal</span></div><p class="card-source">${qty} ${m.cat === 'Rice bowl' ? 'bowl' : 'plate'}${qty > 1 ? 's' : ''} · ${m.stall} · Until ${m.until}</p></div></button><button class="save-btn ${saved ? 'is-saved' : ''}" data-act="save" data-id="${m.id}" aria-pressed="${saved}" aria-label="${saved ? 'Unsave' : 'Save'} ${m.name}">${icon('bookmark', 18)}</button></article>`;
+  const hours = `${timeText(m.from)}–${m.until}`;
+  return `<article class="meal-card">
+    <button data-act="meal" data-id="${m.id}" aria-label="View ${esc(m.name)}" aria-description="${money(m.price)} per serving${compact ? '' : `, estimated ${m.low} to ${m.high} grams protein, ${m.min} minute walk, sample hours ${hours}`}." class="card-click">
+      <div class="card-image">${photo(m)}</div>
+      <div class="card-body"><div class="pick-title"><h3>${esc(m.name)}</h3><span class="price">${money(m.price)}</span></div>
+        ${compact ? '' : `<div class="food-stats"><span>Est. ${m.low}–${m.high} g protein</span><span>${m.min} min walk</span></div>
+        <p class="card-source">${esc(m.stall)} · ${m.gate} · ~${energy(m)} kcal</p>`}
+      </div>
+    </button>
+    <button class="save-btn ${saved ? 'is-saved' : ''}" data-act="save" data-id="${m.id}" aria-pressed="${saved}" aria-label="${saved ? 'Unsave' : 'Save'} ${esc(m.name)}">${icon('bookmark', 18)}</button>
+    ${quickLog ? logButton(m) : ''}
+  </article>`;
 }
-const macroList = (t, p) => ['p', 'c', 'f'].map((k, i) => `<div class="macro-line"><div><span>${['Protein', 'Carbs', 'Fat'][i]}</span><b>${num(t[k])}<small> / ${p[k]} g</small></b></div>${bar(t[k], p[k], ['protein', 'carb', 'fat'][i])}</div>`).join('');
-function ring(t, p) {
+const macroList = (t, p, showProteinBalance = false) => ['p', 'c', 'f'].map((k, i) => `<div class="macro-line"><div><span>${['Protein', 'Carbs', 'Fat'][i]}</span><b>${num(t[k])}<small> / ${p[k]} g</small></b></div>${bar(t[k], p[k], ['protein', 'carb', 'fat'][i])}${showProteinBalance && k === 'p' ? `<small class="nutrition-balance">${remainder(p.p - t.p, ' g')}</small>` : ''}</div>`).join('');
+function ring(t, p, unit = 'kcal eaten') {
   const fill = percent(t.kcal, p.kcal);
-  return `<div class="ring" style="--progress:${fill}%"><span>${icon('fire', 20)}<b>${num(t.kcal)}</b><small>kcal eaten</small></span></div>`;
+  return `<div class="ring" style="--progress:${fill}%"><span>${icon('fire', 20)}<b>${num(t.kcal)}</b><small>${unit}</small></span></div>`;
 }
 const remainder = (value, unit = '') => value >= 0 ? `${num(value)}${unit} left` : `${num(-value)}${unit} over`;
-function nutritionCard(s) {
-  const t = totals(s.entries),
-    p = s.profile;
-  return `<section class="nutrition-card"><div class="panel-label"><h2>Daily nutrition</h2>${link('Diary', 'nutrition', 'link')}</div><div class="nutrition-flex">${ring(t, p)}<div class="macro-list">${macroList(t, p)}</div></div><p class="cal-note">${remainder(p.kcal - t.kcal, ' kcal')} of ${num(p.kcal)} kcal <span>·</span> ${remainder(p.p - t.p, ' g')} protein</p><button class="budget-row ${t.price>p.budget?'over-limit':''}" data-act="budgets"><span class="wallet-icon">${icon('wallet', 20)}</span><div><span>Food budget ${icon('next',12)}</span><small>${money(t.price)} of ${money(p.budget)} spent</small>${bar(t.price,p.budget,'fat')}</div><strong>${money(Math.abs(p.budget - t.price))}<small>${p.budget >= t.price ? 'left' : 'over'}</small></strong></button></section>`;
+function nutritionCard(t, p) {
+  return `<section class="nutrition-card">
+    <div class="panel-label"><h2>Daily Nutrition</h2>${link('Diary', 'nutrition', 'link')}</div>
+    <div class="nutrition-flex">
+      <div class="nutrition-energy">${ring(t,p,'kcal')}<small class="nutrition-balance">${remainder(p.kcal - t.kcal, ' kcal')}<br>${num(p.kcal)} kcal goal</small></div>
+      <div class="macro-list">${macroList(t,p,true)}</div>
+    </div>
+  </section>`;
 }
-function hero(s) {
-  return `<section class="hero"><img class="hero-photo" src="assets/food/inasal.webp" alt="Illustrative grilled chicken inasal with garlic rice and calamansi" fetchpriority="high"><div class="hero-shade"></div><div class="hero-copy"><div class="hero-feature">${icon('discover', 18)} Fuel Optimizer</div><h2>Good food.<br><em>Within budget.</em></h2><p>Find nearby Filipino meals that fit your baon and protein goal.</p>${link('Discover meals', 'discover', 'btn hero-btn')}</div></section>`;
+export function mealPickResults(s, search) {
+  const filters = mealPickFilters(s, search);
+  const picks = matches(s, filters).slice(0, 3);
+  const discover = 'discover?' + new URLSearchParams({from:'today', q:filters.term});
+  if (!picks.length) {
+    return `<div class="empty"><h3>${filters.term ? 'No meals match your search' : `No meals within ${money(filters.cap)}`}</h3>
+      ${filters.term ? `<p>Try another meal or stall name, or adjust your ${money(filters.cap)} budget in Discover.</p>` : ''}
+      ${link('Browse meals', discover)}</div>`;
+  }
+  return `<div class="meal-grid">${picks.map(meal => card(meal,s,{compact:true})).join('')}</div>
+    <div class="picks-actions">${link('See all matches', discover)}</div>`;
 }
-function home(s, quick) {
-  const t = totals(s.entries),
-    p = s.profile;
+function mealPicks(s, search, left) {
+  const campus = campusFor(s.campus);
+  const area = campus.id === 'other' ? 'your selected area' : campus.label;
+  const budget = `<button type="button" class="picks-budget ${left<0?'over-limit':''}" data-act="budgets">
+    ${icon('wallet',19)}<span><small>Daily food budget</small><strong>${money(Math.abs(left))} ${left<0?'over':'left'}</strong></span>${icon('next',14)}</button>`;
+  return `<section class="meal-section">
+    ${heading(`Meals near ${esc(area)}`, budget, campus.listed || campus.id === 'other' ? '' : campus.name)}
+    ${campus.listed ? `<label class="field today-search">Search food<input id="today-meal-search" type="search" value="${esc(search)}" placeholder="Meal, ingredient or stall" aria-controls="today-meal-results"></label>
+    <div id="today-meal-results" aria-live="polite">${mealPickResults(s,search)}</div>` :
+    `<div class="empty"><h3>No meal listings in this area</h3><p>Sample meals are available near UST.</p>${btn('Change area','location','pin','btn quiet')}</div>`}
+  </section>`;
+}
+function home(s, search) {
+  const t = totals(s.entries), p = s.profile;
   const done = s.habits.filter(h => h.done).length;
-  const all = matches(s, {
-    ...defaultFilters(),
-    hours: '17:00',
-    cap: Math.max(0, p.budget - t.price),
-    protein: quick === 'protein' ? 20 : 0,
-    diet: quick === 'plants' ? 'Plant-based' : 'Any diet'
-  }).slice(0, 3);
-  return title(`<span id="local-greeting">${localGreeting()}</span>, ${esc(p.name)}.`, dateLabel(0,{weekday:'long',day:'numeric',month:'long',year:'numeric'}), link('View progress', 'progress', 'btn quiet', 'progress')) + `<div class="home-overview">${hero(s)}${nutritionCard(s)}</div>${campusFor(s.campus).listed ? `<section class="meal-section">${heading('Meals near Dapitan', link('View all', 'discover'), 'Whole-plate picks within your remaining food budget.')}<div class="chips" aria-label="Recommendation filters">${[['all', 'For you'], ['protein', 'High protein'], ['plants', 'Plant-based']].map(([v, l]) => btn(l, 'quick-filter', v === 'all' ? 'discover' : v === 'protein' ? 'protein' : 'leaf', 'chip ' + (quick === v ? 'on' : ''), `data-val="${v}" aria-pressed="${quick === v}"`)).join('')}</div><div class="meal-grid">${all.length ? all.map(m => card(m, s)).join('') : `<div class="empty"><h3>No picks within this budget</h3>${link('Adjust your search', 'discover')}</div>`}</div><p class="fine">Illustrative photos, stalls and prices. Nutrition values are estimates. Walks start at UST Dapitan gate.</p></section>` : `<section class="meal-section">${heading('Campus meals',link('Change area','discover'))}<p>Meal listings are currently available around UST. Selected area: ${campusFor(s.campus).label}.</p></section>`}` + `<section>${heading('The rest of your day', link('Open plan', 'plan'))}<div class="support-grid"><article class="support"><div class="panel-label"><h3>${icon('drop')} Hydration</h3>${btn('+250 mL', 'water', '', 'smallbtn')}</div><strong>${num(s.water)} <small>/ ${num(p.water)} mL</small></strong>${bar(s.water, p.water)}${btn('Water settings','hydration','clock','textbtn water-settings')}</article><article class="support"><div class="panel-label"><h3>${icon('steps')} Campus steps</h3>${link('Activity', 'activity', 'link', 'upRight')}</div><strong>${num(s.steps)} <small>/ ${num(p.steps)} steps</small></strong>${bar(s.steps, p.steps)}<small>Simulated activity</small></article><article class="support"><div class="panel-label"><h3>${icon('train')} Training</h3>${btn(s.active ? 'Resume' : 'Start', 'home-workout', 'play', 'textbtn')}</div><b>${routines[s.routine].name}</b><small>${todayWorkouts(s) ? todayWorkouts(s) + ' session(s) recorded today' : timeText(s.trainTime) + ' scheduled'} · ${done}/${s.habits.length} habits done</small></article></div></section>`;
+  return title(`<span id="local-greeting">${localGreeting()}</span>, ${esc(p.name)}.`, dateLabel(0,{weekday:'long',day:'numeric',month:'long',year:'numeric'}), link('View progress', 'progress', 'btn quiet', 'progress'))
+    + nutritionCard(t,p) + mealPicks(s,search,p.budget-t.price)
+    + `${s.setupStatus?'':`<section class="profile-invite"><h2>Set up your profile</h2>${btn('Set up','profile','','btn quiet')}${btn('Skip for now','skip-setup','','textbtn')}</section>`}<section>${heading('The rest of your day', link('Open plan', 'plan'))}<div class="support-grid"><article class="support"><div class="panel-label"><h3>${icon('drop')} Hydration</h3>${btn('+250 mL', 'water', '', 'smallbtn')}</div><strong>${num(s.water)} <small>/ ${num(p.water)} mL</small></strong>${bar(s.water, p.water)}${btn('Water settings','hydration','clock','textbtn water-settings')}</article><article class="support"><div class="panel-label"><h3>${icon('steps')} Campus steps</h3>${link('Activity', 'activity', 'link', 'upRight')}</div><strong>${num(s.steps)} <small>/ ${num(p.steps)} steps</small></strong>${bar(s.steps, p.steps)}<small>Simulated activity</small></article><article class="support"><div class="panel-label"><h3>${icon('train')} Training</h3>${btn(s.active ? 'Resume' : 'Start', 'home-workout', 'play', 'textbtn')}</div><b>${routines[s.routine].name}</b><small>${todayWorkouts(s) ? todayWorkouts(s) + ' session(s) recorded today' : timeText(s.trainTime) + ' scheduled'} · ${done}/${s.habits.length} habits done</small></article></div></section>`;
 }
 export { nav, header, brand, btn, ib, link, title, heading, options, bar, photo, card, ring, macroList, remainder, home };

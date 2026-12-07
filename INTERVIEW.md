@@ -1,4 +1,4 @@
-# BaonFit interview guide
+# Tracked interview guide
 
 ## Open the prototype
 
@@ -32,7 +32,7 @@ Let the participant drive. Record the time, their choice, what they understood a
 | Checkpoint | What the moderator can verify |
 | --- | --- |
 | Read Today | The starting diary shows 1,111 kcal, 48 g protein, ₱150 spent and ₱100 left. |
-| Find a meal | Open Discover. Set a ₱100 cap, 20 g minimum and Build muscle. Under More filters choose a 10-minute maximum walk. Sort by lowest price. |
+| Find a meal | Open Discover. Set a ₱100 meal budget, 20 g minimum protein and a 10-minute walk limit. Under More filters set Serving time to 5:00 PM. Sort by lowest price. |
 | Compare | The ₱95 adobo plate and ₱100 tuna bowl qualify at the **lower** end of their estimated protein ranges. Inspect ingredients, serving cutoff, and the estimate source on the meal sheet. |
 | Try a constraint | Move the cap to ₱80. No qualifying meal remains. Ask what the participant would do in real life, then return to ₱100. |
 | Plan or log | Plan a stop saves the portion alongside the workout. After eating, use Log meal. One adobo serving raises the diary to 1,571 kcal, 72 g protein and ₱245 spent. Today shows ₱5 left. |
@@ -42,7 +42,7 @@ Ask which part helped them choose, what would need to improve, and whether they 
 
 ## Presentation material and evidence
 
-Eight PNGs in the `screenshots` folder show Welcome, Today, Fuel Optimizer, meal details, the updated diary, Train, Plan and Progress. Each comes from the running app at a 390 × 844 CSS-pixel viewport, captured at 2× resolution.
+The eight PNGs in `screenshots` show an earlier version of the prototype at a 390 × 844 CSS-pixel viewport. Use the current Tracked preview for interviews and new presentation captures.
 
 The study and concept brief supply the scenario. The adobo and tuna examples use the brief’s walk-in prices, serving windows and protein ranges. All stall listings, walks, prices and historical activity in this demo are illustrative. Generated dish photos do not depict a merchant’s actual serving. The diary uses representative macro estimates and an energy calculation of 4 kcal per gram of protein or carbohydrate and 9 per gram of fat. Unknown micronutrients remain unavailable. Only the sample tuna recipe has a sodium range. Past days are fixed examples. Changes to the current demo day are stored locally.
 

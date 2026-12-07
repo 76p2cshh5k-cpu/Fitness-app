@@ -1,13 +1,14 @@
-import { calculator, calculatorResult, newCalculator, editMeasurement, calculateMaintenance, dailyEstimate } from './calculator.js';
+import { exerciseLibrary } from './exercises.js';
+import { activities, calculator, calculatorResult, newCalculator, editMeasurement, calculateMaintenance, dailyEstimate } from './calculator.js';
 import {localGreeting,localDay,dateLabel,historyDepth} from './model.js';
 import {campuses,campusFor,nearbyCampus} from './campuses.js';
-import { hydrationForm, budgetForm, updateAllocation, guide, goalOptions, balanceText } from './preferences.js';
-import { mealBalance, budgetWarning, movements } from './model.js';
+import { hydrationForm, budgetForm, updateAllocation, guide, library, customExerciseForm, exerciseResults, goalOptions, balanceText } from './preferences.js';
+import { entryFood, mealBalance, budgetWarning } from './model.js';
 import { icon } from './icons.js';
-import { esc, meals, food, totals, energy, money, num, timeText, routines, uid, read, save, seed, goals, defaultFilters, sections } from './model.js';
-import { nav, brand, header, btn, ib, link, options, home, photo } from './ui.js';
+import { esc, meals, food, totals, energy, money, num, timeText, routines, uid, read, save, seed, goals, defaultFilters, mealPickFilters, sections } from './model.js';
+import { nav, brand, header, btn, ib, link, options, home, mealPickResults, photo } from './ui.js';
 import { searchTimeLabel, goalHint, discovery, results, mealSheet, diary } from './meals.js';
-import { train, activity, progress, plan, duration } from './fitness.js';
+import { train, activity, progress, plan, duration, workoutDetails } from './fitness.js';
 let s = read();
 const systemScheme = matchMedia('(prefers-color-scheme: dark)');
 function applyAppearance() {
@@ -42,12 +43,13 @@ function detectCampus(button) {
   },error=>fail(error.code===1?'Location permission is off. Choose a campus below.':'Location could not be determined. Retry or choose a campus below.'),{timeout:9000,maximumAge:0,enableHighAccuracy:true});
 }
 const initialUI = () => ({
+  exerciseQuery: '',
   page: 'today',
   calculator: newCalculator(),
   filters: defaultFilters(),
   map: 'list',
   more: false,
-  quick: 'all',
+  todaySearch: '',
   meal: null,
   qty: 1,
   cat: 'Dinner',
@@ -101,13 +103,21 @@ function clearNotice() {
   notice.replaceChildren();
 }
 function current() {
-  let page = location.hash.slice(1) || 'today';
+  let page = location.hash.slice(1).split('?')[0] || 'today';
   if (page === 'consistency') {
     u.metric = 'habits';
     page = 'progress';
     history.replaceState(null, '', '#progress');
   }
   return ['today', 'discover', 'nutrition', 'train', 'activity', 'plan', 'calculate', 'progress', 'welcome'].includes(page) ? page : 'today';
+}
+function applyMealPicksLink() {
+  if (!location.hash.startsWith('#discover?')) return;
+  const params = new URLSearchParams(location.hash.slice('#discover?'.length));
+  if (params.get('from') !== 'today') return;
+  u.filters = mealPickFilters(s, params.get('q') || '');
+  u.budgetCat = '';
+  u.choseCap = true;
 }
 function go(page) {
   if (current() === page) {
@@ -128,14 +138,21 @@ function render() {
     ...focused.dataset
   } : null;
   u.page = current();
-  if (u.page==='discover') void useGrantedLocation();
+  if (u.page==='calculate' && !u.calculator.initialized) {
+    const d=u.calculator;
+    editMeasurement(d,'kg',s.profile.weightKg || '');
+    editMeasurement(d,'cm',s.profile.heightCm || '');
+    d.activity=s.profile.activityLevel || '';
+    d.initialized=true;
+  }
+  if (u.page==='discover' && !location.hash.startsWith('#discover?')) void useGrantedLocation();
   if (u.budgetCat && s.limits[u.budgetCat]==null) {u.budgetCat='';u.choseCap=false;}
   if (!u.choseCap) u.filters.cap = budgetCap();
   else if(u.budgetCat) u.filters.cap=Math.min(u.filters.cap,budgetCap());
   applyAppearance();
   document.title = `Tracked · ${{
     today: 'Today',
-    discover: 'Fuel Optimizer',
+    discover: 'Discover',
     nutrition: 'Nutrition diary',
     train: 'Train',
     activity: 'Activity',
@@ -147,7 +164,7 @@ function render() {
   $('#header').innerHTML = header(u.page === 'activity' ? 'train' : u.page, s);
   $('#mobile-nav').innerHTML = nav(u.page === 'activity' ? 'train' : u.page, true);
   main.innerHTML = {
-    today: () => home(s, u.quick),
+    today: () => home(s, u.todaySearch),
     discover: () => discovery(s, u),
     nutrition: () => diary(s, u),
     train: () => train(s),
@@ -173,6 +190,7 @@ function closeSheet() {
   if (sheet.open) sheet.close();
   document.body.classList.remove('locked');
   u.dialog = '';
+  u.exerciseQuery = '';
 }
 function show(kind, id = null) {
   if (!sheet.open) {
@@ -197,14 +215,33 @@ function drawSheet() {
     sheet.innerHTML=sheetHead('Search area')+`<div class="sheet-content"><button class="settings-row" data-act="detect-campus">${icon('pin',18)}<b>Use my location</b></button><p class="fine" id="location-status" role="status">Find the closest campus using your device.</p>${campuses.map(c=>`<button class="settings-row campus-option" data-act="select-campus" data-id="${c.id}" aria-pressed="${campusFor(s.campus).id===c.id}"><span><b>${c.name}</b><small>${c.listed?'Sample meals available':'No listings yet'}</small></span>${campusFor(s.campus).id===c.id?icon('check',18):''}</button>`).join('')}</div>`;
     return;
   }
+  if (kind === 'manual-food') {
+    sheet.innerHTML = sheetHead('Add food manually') + `<form id="manual-food" class="sheet-content fields">
+      <label class="field wide">Food and portion<input name="name" required maxlength="80" placeholder="e.g. Rice, 1 cup"></label>
+      <label class="field">Meal<select name="category">${options(sections,mealCategory())}</select></label>
+      <label class="field">Amount paid (₱)<input type="number" name="price" min="0" max="100000" step="0.01" required><small>Enter 0 for food from home.</small></label>
+      <p class="fine wide">Enter grams for the portion you ate. Use the label or your best estimate.</p>
+      ${[['p','Protein'],['c','Carbs'],['f','Fat']].map(([k,label])=>`<label class="field">${label} (g)<input name="${k}" type="number" required min="0" max="1000" step="0.1"></label>`).join('')}
+      <label class="field">Calories (optional)<input type="number" name="kcal" min="0" max="10000"><small>Leave blank to estimate from grams.</small></label><button class="btn primary wide">Log to Today</button></form>`;
+    return;
+  }
   if (kind === 'hydration') { sheet.innerHTML=sheetHead('Water settings')+hydrationForm(s); return; }
   if (kind === 'drink') {
     sheet.innerHTML=sheetHead('Time for water')+`<div class="sheet-content"><p>${num(s.water)} of ${num(profile.water)} mL logged today.</p></div><div class="sheet-actions">${btn('Later','close','','btn quiet')}${btn('Log 250 mL','water','drop','btn primary')}</div>`;
     return;
   }
   if (kind === 'budgets') { sheet.innerHTML=sheetHead('Meal budgets')+budgetForm(s); updateAllocation(sheet.querySelector('form'),s); return; }
-  if (kind === 'guide' || kind === 'library') {
-    sheet.innerHTML=sheetHead(kind==='library'?'Exercise library':esc(u.id))+guide(u.id,kind==='library'); return;
+  if (kind === 'library') {sheet.innerHTML=sheetHead('Exercise library')+library(s,u.exerciseQuery);return;}
+  if (kind === 'custom-exercise') {sheet.innerHTML=sheetHead('Custom exercise')+customExerciseForm();return;}
+  if (kind === 'guide') {
+    const exercise=exerciseLibrary(s).find(e=>e.name===u.id);
+    if (exercise) sheet.innerHTML=sheetHead(esc(exercise.name))+guide(exercise,s);
+    return;
+  }
+  if (kind === 'training-history') {
+    const workout = s.workouts[Number(u.id)];
+    if (workout) sheet.innerHTML = sheetHead(esc(workout.name)) + workoutDetails(s,workout);
+    return;
   }
   if (kind === 'meal') {
     sheet.innerHTML = mealSheet(s, u);
@@ -219,7 +256,7 @@ function drawSheet() {
     return;
   }
   if (kind === 'profile') {
-    sheet.innerHTML = sheetHead('Your daily targets') + `<form id="profile-form" class="sheet-content fields"><label class="field wide">First name<input name="name" required maxlength="24" value="${esc(profile.name)}"></label><label class="field">Fitness goal<select name="goal">${goalOptions(goals, profile.goal)}</select></label><label class="field">Preferred activity<select name="activity">${options(['Strength training', 'Campus walking', 'Mixed activity'], profile.activity)}</select></label>${[['budget', 'Food budget (₱)', 25, 2000], ['kcal', 'Energy (kcal)', 500, 6000], ['p', 'Protein (g)', 10, 400], ['c', 'Carbs (g)', 10, 800], ['f', 'Fat (g)', 10, 250], ['water', 'Water (mL)', 250, 6000], ['steps', 'Step goal', 500, 40000]].map(([k, l, min, max]) => `<label class="field">${l}<input type="number" required min="${min}" max="${max}" name="${k}" value="${profile[k]}"></label>`).join('')}<button class="btn primary wide">Save targets</button></form>`;
+    sheet.innerHTML = sheetHead('Your daily targets') + `<form id="profile-form" class="sheet-content fields"><label class="field wide">First name<input name="name" required maxlength="24" value="${esc(profile.name)}"></label>${[['weightKg','Weight (kg)',20,400,'0.1'],['heightCm','Height (cm)',90,250,'0.1'],['frequency','Workouts per week',0,21,1]].map(([key,label,min,max,step])=>`<label class="field">${label}<input type="number" name="${key}" min="${min}" max="${max}" step="${step}" value="${esc(profile[key]??'')}"></label>`).join('')}<label class="field">Fitness goal<select name="goal">${goalOptions(goals, profile.goal)}</select></label><label class="field wide">Usual activity level<select name="activityLevel"><option value="">Choose if known</option>${activities.map(([id,label])=>`<option value="${id}" ${profile.activityLevel===id?'selected':''}>${label}</option>`).join('')}</select></label><label class="field">Preferred activity<select name="activity">${options(['Strength training', 'Campus walking', 'Mixed activity'], profile.activity)}</select></label><p class="fine wide">Starting demo targets are 2,100 kcal and 100 g protein. Edit your targets below or use Calculate for a personal estimate.</p>${[['budget', 'Food budget (₱)', 25, 2000], ['kcal', 'Energy (kcal)', 500, 6000], ['p', 'Protein (g)', 10, 400], ['c', 'Carbs (g)', 10, 800], ['f', 'Fat (g)', 10, 250], ['water', 'Water (mL)', 250, 6000], ['steps', 'Step goal', 500, 40000]].map(([k, l, min, max]) => `<label class="field">${l}<input type="number" required min="${min}" max="${max}" name="${k}" value="${profile[k]}"></label>`).join('')}<button class="btn primary wide">Save targets</button>${btn('Skip for now','skip-setup','','textbtn wide')}</form>`;
     return;
   }
   if (kind === 'edit-entry') {
@@ -228,12 +265,12 @@ function drawSheet() {
       closeSheet();
       return;
     }
-    const m = food(entry.food);
+    const m = entryFood(entry);
     sheet.innerHTML = sheetHead('Edit logged meal') + `<div class="sheet-content"><h3>${esc(m.name)}</h3><p>~${num(energy(m) * u.qty)} kcal · ${num(m.p * u.qty)} g protein · ${money(m.price * u.qty)}</p><div class="quantity-row"><b>Servings</b><div class="stepper">${btn('', 'qty-minus', 'minus', '', `aria-label="Decrease servings" ${u.qty <= .5 ? 'disabled' : ''}`)}<output>${u.qty}</output>${btn('', 'qty-plus', 'plus', '', `aria-label="Increase servings" ${u.qty >= 8 ? 'disabled' : ''}`)}</div></div><label class="field">Category<select id="meal-cat">${options(sections, u.cat)}</select></label></div><div class="sheet-actions">${btn('Remove meal', 'remove-entry', 'trash', 'btn quiet')}${btn('Save changes', 'update-entry', 'check', 'btn primary')}</div>`;
     return;
   }
   if (kind === 'schedule') {
-    sheet.innerHTML = sheetHead('Edit schedule') + `<form id="schedule-form" class="sheet-content form-stack"><label class="field">Meal stop<input name="mealTime" type="time" required value="${s.mealTime}"></label><label class="field">Workout<input name="trainTime" type="time" required value="${s.trainTime}"></label><button class="btn primary">Save schedule</button></form>`;
+    sheet.innerHTML = sheetHead('Edit schedule') + `<form id="schedule-form" class="sheet-content form-stack"><label class="field">Meal stop<input name="mealTime" type="time" required value="${s.mealTime}"></label><label class="field">Workout time<input name="trainTime" type="time" required value="${s.trainTime}"></label><label class="field">Workout template<select name="routine">${routines.map((routine,index) => `<option value="${index}"${s.routine===index?' selected':''}>${routine.name}</option>`).join('')}</select></label><button class="btn primary">Save schedule</button></form>`;
     return;
   }
   if (kind === 'habit-edit' || kind === 'habit-add') {
@@ -246,11 +283,25 @@ function drawSheet() {
     sheet.innerHTML = sheetHead('Planned meal stop') + `<div class="sheet-content"><h3>${m.name}</h3><p>${timeText(s.mealTime)} · ${s.planned.qty} serving(s) · ${money(m.price * s.planned.qty)}</p><p>Ready to eat? Review the portion and log it to update your diary.</p></div><div class="sheet-actions">${btn('Swap meal', 'swap', '', 'btn quiet')}${btn('Review meal', 'review-planned', '', 'btn primary')}</div>`;
   }
 }
+function mealCategory() {
+  const h = new Date().getHours();
+  return h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h < 17 ? 'Snack' : 'Dinner';
+}
+function recordFood(entry) {
+  s.entries.push(entry);
+  u.day = 0;
+  closeSheet();
+  commit();
+  render();
+  message(`${entryFood(entry).name} logged to ${entry.cat.toLowerCase()}. ${budgetWarning(s,entry.cat)}`.trim(), () => {
+    s.entries = s.entries.filter(item => item.id !== entry.id);
+  });
+}
 function openMeal(id, q = 1) {
   if (!meals.some(m => m.id === id)) return;
   u.meal = id;
   u.qty = q;
-  u.cat = u.page === 'discover' && u.budgetCat || 'Dinner';
+  u.cat = u.page === 'discover' ? u.budgetCat || mealCategory() : 'Dinner';
   u.sourceOpen = false;
   show('meal', id);
 }
@@ -270,6 +321,7 @@ function startWorkout() {
   s.active = {
     name: r.name,
     start: Date.now(),
+    scheduledTime:s.trainTime,
     rest: null,
     sets: r.ex.flatMap((name, i) => [0, 1].map(() => ({
       name,
@@ -291,7 +343,7 @@ function changed(msg) {
 function applyFilter(el) {
   const key = el.dataset.filter;
   if (key === 'cap') u.choseCap = true;
-  u.filters[key] = ['cap', 'protein', 'calMin', 'calMax', 'walk'].includes(key) ? Number(el.value) : el.value;
+  u.filters[key] = ['cap', 'protein', 'calMin', 'calMax', 'distance'].includes(key) ? Number(el.value) : el.value;
   if (key === 'hours') $('#search-time').textContent=searchTimeLabel(el.value);
   if (key === 'goal') $('#goal-hint').outerHTML=goalHint(el.value);
   if (key === 'cap') $('#cap-value').textContent = money(u.filters.cap);
@@ -302,6 +354,14 @@ function applyFilter(el) {
   });
 }
 document.addEventListener('input', e => {
+  if (e.target.id === 'today-meal-search') {
+    u.todaySearch = e.target.value;
+    $('#today-meal-results').innerHTML = mealPickResults(s, u.todaySearch);
+  }
+  if (e.target.id === 'exercise-search') {
+    u.exerciseQuery = e.target.value;
+    $('#exercise-results').innerHTML = exerciseResults(s,u.exerciseQuery);
+  }
   if (e.target.form?.id === 'calc-form') {
     const hadEstimate = u.calculator.estimate !== null;
     editMeasurement(u.calculator, e.target.name, e.target.value);
@@ -325,7 +385,6 @@ document.addEventListener('change', e => {
   }
   if(el.name==='appearance'){s.theme=el.value;commit();applyAppearance();return;}
   if (el.name==='enabled' && el.form?.id==='hydration-form') { $('#interval-field').hidden=!el.checked; return; }
-  if (el.id==='guide-choice') { u.id=el.value;drawSheet();$('#guide-choice').focus();return; }
   if (el.id==='budget-category') { u.budgetCat=el.value;u.choseCap=false;render();$('#budget-category')?.focus();return; }
   if (el.id === 'meal-cat') {
     u.cat = el.value;
@@ -370,6 +429,22 @@ document.addEventListener('submit', e => {
     form.elements.name.oninput = () => form.elements.name.setCustomValidity('');
     return;
   }
+  if (form.id === 'custom-exercise') {
+    const exercise=Object.fromEntries(Object.entries(data).map(([k,v])=>[k,v.trim()]));
+    if (exerciseLibrary(s).some(e=>e.name.toLowerCase()===exercise.name.toLowerCase())) {
+      const input=form.elements.name;
+      input.setCustomValidity('This exercise is already in your library.');
+      input.reportValidity(); input.oninput=()=>input.setCustomValidity(''); return;
+    }
+    (s.customExercises ??= []).push(exercise);
+    commit(); render(); show('guide',exercise.name); return;
+  }
+  if (form.id === 'manual-food') {
+    const manual={name:data.name.trim(),p:Number(data.p),c:Number(data.c),f:Number(data.f),price:Number(data.price)};
+    if(data.kcal!=='') manual.kcal=Number(data.kcal);
+    recordFood({id:uid(),manual,qty:1,cat:data.category});
+    return;
+  }
   if (form.id === 'calc-form') {
     const d = u.calculator;
     d.estimate = calculateMaintenance(d);
@@ -392,6 +467,7 @@ document.addEventListener('submit', e => {
     s.reminder.minutes=Number(data.minutes);restartReminder();closeSheet();changed('Water settings saved.');return;
   }
   if (form.id === 'profile-form') {
+    s.setupStatus='saved';
     for (const [k, v] of Object.entries(data)) s.profile[k] = typeof s.profile[k] === 'number' ? Number(v) : String(v).trim();
     closeSheet();
     changed('Daily targets saved.');
@@ -400,6 +476,7 @@ document.addEventListener('submit', e => {
   if (form.id === 'schedule-form') {
     s.mealTime = data.mealTime;
     s.trainTime = data.trainTime;
+    s.routine = Number(data.routine);
     closeSheet();
     changed('Schedule saved.');
     return;
@@ -469,9 +546,14 @@ document.addEventListener('click', e => {
       const still=el.closest('figure').classList.toggle('stills');
       el.textContent=still?'Play loop':'Show stills';el.setAttribute('aria-pressed',String(still));break;
     }
-    case 'library': show('library',movements[0]);break;
-    case 'guide': if(movements.includes(id))show('guide',id);break;
-    case 'preview-choice': show('guide',$('#exercise-choice').value);break;
+    case 'skip-setup':
+      s.setupStatus='skipped'; closeSheet(); changed(); break;
+    case 'quick-log':
+      if (meals.some(m=>m.id===id)) recordFood({id:uid(),food:id,qty:1,cat:u.budgetCat || mealCategory()});
+      break;
+    case 'manual-food': show(a); break;
+    case 'custom-exercise': case 'library': show(a);break;
+    case 'guide': if(exerciseLibrary(s).some(e=>e.name===id))show('guide',id);break;
     case 'hydration':
     case 'budgets':
     case 'settings':
@@ -516,10 +598,6 @@ document.addEventListener('click', e => {
       });
       break;
     }
-    case 'quick-filter':
-      u.quick = v;
-      render();
-      break;
     case 'meal':
       openMeal(id);
       break;
@@ -646,6 +724,9 @@ document.addEventListener('click', e => {
         }
         break;
       }
+    case 'training-history':
+      if (id !== undefined && s.workouts[Number(id)]) show(a,id);
+      break;
     case 'home-workout':
       go('train');
       if (!s.active) startWorkout();
@@ -667,14 +748,17 @@ document.addEventListener('click', e => {
       }
     case 'add-exercise':
       {
-        const name = $('#exercise-choice').value;
+        if (!s.active || !exerciseLibrary(s).some(exercise => exercise.name === id)) return;
+        const firstNewSet = s.active.sets.length;
         s.active.sets.push(...[0, 1].map(() => ({
-          name,
+          name: id,
           reps: 10,
           kg: 0,
           done: false
         })));
-        changed('Two working sets added.');
+        closeSheet();
+        changed(`Two sets added for ${id}.`);
+        main.querySelector(`[data-set="${firstNewSet}"][data-key="reps"]`)?.focus();
         break;
       }
     case 'rest':
@@ -690,6 +774,7 @@ document.addEventListener('click', e => {
         s.workouts.unshift({
           day:s.day,
           name: active.name,
+          scheduledTime:active.scheduledTime,
           ms: Date.now() - active.start,
           count: sets.length,
           sets
@@ -725,6 +810,7 @@ sheet.addEventListener('click', e => {
 });
 window.addEventListener('hashchange', () => {
   closeSheet();
+  applyMealPicksLink();
   render();
   window.scrollTo(0, 0);
   main.focus({
@@ -789,4 +875,5 @@ setInterval(() => {
     }
   }
 }, 500);
+applyMealPicksLink();
 render();

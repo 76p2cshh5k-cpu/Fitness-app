@@ -1,4 +1,4 @@
-# BaonFit
+# Tracked
 
 <!-- impeccable:product-schema 1 -->
 
@@ -20,4 +20,4 @@ The product concept supplies the ₱95 adobo and ₱100 tuna plates, estimated p
 
 ## Accessibility
 
-Five labeled destinations, adjustable goals, keyboard-operated filters, reduced-motion support, mobile safe areas, and readable text alternatives for charts.
+Labeled destinations, adjustable goals, keyboard-operated filters, reduced-motion support, mobile safe areas, and readable text alternatives for charts.

@@ -1,21 +1,63 @@
 import { icon } from './icons.js';
-import { esc, money, num, percent, food, timeText, totals, routines, movements, historyDay, todayWorkouts, dateLabel } from './model.js';
-import { btn, ib, link, title, heading, options, bar } from './ui.js';
+import { esc, money, num, percent, food, timeText, totals, routines, historyDay, todayWorkouts, dateLabel } from './model.js';
+import { btn, ib, link, title, heading, bar } from './ui.js';
 const duration = ms => {
   const sec = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 };
 const trainNav = active => `<div class="tabs">${['train', 'activity'].map((v, i) => `<a class="${active === v ? 'active' : ''}" href="#${v}">${icon(i ? 'steps' : 'train', 17)} ${i ? 'Activity' : 'Workouts'}</a>`).join('')}</div>`;
 const stamp = (ic, text) => `<span class="stamp">${icon(ic, 15)}${text}</span>`;
+function bestSets(workouts) {
+  const best = new Map();
+  workouts.forEach((workout, index) => {
+    for (const set of workout.sets || []) {
+      if (!best.has(set.name) || set.kg > best.get(set.name).set.kg) {
+        best.set(set.name, {set, index});
+      }
+    }
+  });
+  return best;
+}
+function personalRecords(s) {
+  const best = bestSets(s.workouts);
+  if (!best.size) return '<p>Finish a workout to see your best logged loads.</p>';
+  return [...best.values()].map(({set,index}) =>
+    `<button type="button" class="list-row workout-record" data-act="training-history" data-id="${index}" aria-label="View ${esc(set.name)} personal record"><span><b>${esc(set.name)}</b></span><b>${set.kg} kg</b>${icon('next',15)}</button>`
+  ).join('');
+}
+function sessionDate(workout, currentDay) {
+  if (!workout.day) return 'Date unavailable';
+  return workout.day === currentDay ? 'Today' : dateLabel(0,{month:'short',day:'numeric',year:'numeric'},workout.day);
+}
+function workoutHistory(s) {
+  const logged = s.workouts.map((w,index) => `<button type="button" class="list-row workout-record" data-act="training-history" data-id="${index}"><span><b>${esc(w.name)}</b><small>${sessionDate(w,s.day)} · ${w.count} ${w.count===1?'set':'sets'}</small></span><b>${duration(w.ms)}</b>${icon('next',15)}</button>`).join('');
+  const samples = [[2,'Lower body strength','26 min'],[4,'Upper body strength','31 min']].map(([ago,name,time]) =>
+    `<div class="simple-row"><div><b>${name}</b><small>${dateLabel(ago,{weekday:'short',day:'numeric',month:'short'},s.firstDay)} · Sample history</small></div><span>${time}</span></div>`
+  ).join('');
+  return `<section>${heading('Workout history')}<div class="surface">${logged}${samples}</div></section>`;
+}
+export function workoutDetails(s, workout) {
+  const best = bestSets(s.workouts);
+  const sets = (workout.sets || []).map(set =>
+    `<div class="simple-row"><div><b>${esc(set.name)}</b>${best.get(set.name)?.set===set ? '<small>Personal best</small>' : ''}</div><span>${set.reps} reps × ${set.kg} kg</span></div>`
+  ).join('');
+  const schedule = workout.scheduledTime ? ' · Scheduled for '+timeText(workout.scheduledTime) : '';
+  return `<div class="sheet-content"><p>${sessionDate(workout,s.day)}${schedule} · ${duration(workout.ms)} elapsed</p><h3>Logged sets</h3>${sets || '<p>Set details are unavailable for this session.</p>'}</div>`;
+}
 function train(s) {
   const r = routines[s.routine],
     a = s.active;
   return title('Train', 'Plan your session and record each working set.') + trainNav('train') + (a ? activeWorkout(a) : `<section class="routine-banner"><div>${stamp('plan', timeText(s.trainTime) + ' today')}<h2>${r.name}</h2><p>${r.ex.length} exercises · 2 sets each · About 25 min</p>${btn('Start workout', 'start', 'play', 'btn hero-btn')}</div><span class="large-icon">${icon('train', 94)}</span></section>
- <div class="training-grid"><section class="surface"><div class="panel-label"><h2>Workout planner</h2>${btn('Schedule', 'schedule', 'clock', 'textbtn')}</div><label class="field">Routine<select id="routine">${routines.map((v, i) => `<option value="${i}"${i === s.routine ? ' selected' : ''}>${v.name}</option>`).join('')}</select></label><div class="exercise-list">${r.ex.map((e, i) => `<div><span>${String(i + 1).padStart(2, '0')}</span><button class="exercise-name" data-act="guide" data-id="${esc(e)}">${esc(e)} ${icon('play',13)}</button><small>2 × 10 · ${r.load[i]} kg</small></div>`).join('')}</div>${btn('Exercise library','library','list','textbtn')}</section><section class="surface"><h2>Personal records</h2><p class="muted">Illustrative baseline · best logged working load</p>${[['Dumbbell press', 14], ['Goblet squat', 18], ['Seated row', 22]].map(([e, w]) => `<div class="simple-row"><b>${e}</b><span>${num(Math.max(w, ...s.workouts.flatMap(h => (h.sets || []).filter(set => set.name === e).map(set => set.kg))))} kg</span></div>`).join('')}</section></div>`) + `<section>${heading('Workout history')}<div class="surface">${s.workouts.map(w => `<div class="simple-row"><div><b>${esc(w.name)}</b><small>${w.day===s.day?'Today':dateLabel(0,{month:'short',day:'numeric',year:'numeric'},w.day)} · Interview session · ${w.count} sets</small></div><b>${duration(w.ms)}</b></div>`).join('')}${[[dateLabel(2,{weekday:'short',day:'numeric',month:'short'},s.firstDay), 'Lower body strength', '26 min'], [dateLabel(4,{weekday:'short',day:'numeric',month:'short'},s.firstDay), 'Upper body strength', '31 min']].map(([d, n, t]) => `<div class="simple-row"><div><b>${n}</b><small>${d} · Sample history</small></div><span>${t}</span></div>`).join('')}</div></section>`;
+ <div class="training-grid"><section class="surface"><div class="panel-label"><h2>Workout planner</h2>${btn('Schedule', 'schedule', 'clock', 'textbtn')}</div><label class="field">Routine<select id="routine">${routines.map((v, i) => `<option value="${i}"${i === s.routine ? ' selected' : ''}>${v.name}</option>`).join('')}</select></label><div class="exercise-list">${r.ex.map((e, i) => `<div><span>${String(i + 1).padStart(2, '0')}</span><button class="exercise-name" data-act="guide" data-id="${esc(e)}">${esc(e)} ${icon('play',13)}</button><small>2 × 10 · ${r.load[i]} kg</small></div>`).join('')}</div>${btn('Exercise library','library','list','textbtn')}</section><section class="surface"><h2>Personal records</h2>${personalRecords(s)}</section></div>`) + workoutHistory(s);
 }
 function activeWorkout(a) {
   const count = a.sets.filter(x => x.done).length;
-  return `<section class="session-banner"><div><span class="stamp">${icon('clock', 15)} Workout in progress</span><h2>${esc(a.name)}</h2></div><strong id="elapsed">${duration(Date.now() - a.start)}</strong></section><div class="surface"><div class="panel-label"><h2>Working sets</h2><b>${count}/${a.sets.length} done</b></div>${bar(count, a.sets.length)}${a.sets.map((set, i) => `<div class="set-row ${set.done ? 'is-done' : ''}"><div><small>Set ${i % 2 + 1}</small><button class="exercise-name" data-act="guide" data-id="${esc(set.name)}">${esc(set.name)} ${icon('play',13)}</button></div><label>Reps<input type="number" min="1" max="100" value="${set.reps}" data-set="${i}" data-key="reps" ${set.done ? 'disabled' : ''}></label><label>kg<input type="number" min="0" max="500" step="0.5" value="${set.kg}" data-set="${i}" data-key="kg" ${set.done ? 'disabled' : ''}></label>${btn('', 'set', set.done ? 'check' : 'plus', 'check-btn ' + (set.done ? 'checked' : ''), `data-i="${i}" aria-label="${set.done ? 'Reopen' : 'Complete'} ${esc(set.name)} set ${i % 2 + 1}" aria-pressed="${set.done}"`)}</div>`).join('')}<div class="add-exercise"><label class="field">Exercise<select id="exercise-choice">${options(movements, movements[0])}</select></label>${btn('Preview','preview-choice','','textbtn')}${btn('Add 2 sets', 'add-exercise', 'plus', 'btn quiet')}</div></div><div class="session-tools"><div>${icon('clock', 17)} Rest <b id="rest">${a.rest ? duration(a.rest - Date.now()) : '0:00'}</b> ${btn(a.rest ? 'Clear' : 'Start 60s', 'rest', '', 'textbtn')}</div>${btn('Finish workout', 'finish', 'check', 'btn primary', !count ? 'disabled' : '')}</div>`;
+  const exerciseSets = new Map();
+  return `<section class="session-banner"><div><span class="stamp">${icon('clock', 15)} Workout in progress</span><h2>${esc(a.name)}</h2></div><strong id="elapsed">${duration(Date.now() - a.start)}</strong></section><div class="surface"><div class="panel-label"><h2>Working sets</h2><b>${count}/${a.sets.length} done</b></div>${bar(count, a.sets.length)}${a.sets.map((set, i) => {
+    const setNumber = (exerciseSets.get(set.name) || 0) + 1;
+    exerciseSets.set(set.name,setNumber);
+    return `<div class="set-row ${set.done ? 'is-done' : ''}"><div><small>Set ${setNumber}</small><button class="exercise-name" data-act="guide" data-id="${esc(set.name)}">${esc(set.name)} ${icon('play',13)}</button></div><label>Reps<input type="number" min="1" max="100" value="${set.reps}" data-set="${i}" data-key="reps" ${set.done ? 'disabled' : ''}></label><label>kg<input type="number" min="0" max="500" step="0.5" value="${set.kg}" data-set="${i}" data-key="kg" ${set.done ? 'disabled' : ''}></label>${btn('', 'set', set.done ? 'check' : 'plus', 'check-btn ' + (set.done ? 'checked' : ''), `data-i="${i}" aria-label="${set.done ? 'Reopen' : 'Complete'} ${esc(set.name)} set ${setNumber}" aria-pressed="${set.done}"`)}</div>`;
+  }).join('')}<div class="add-exercise">${btn('Add exercise', 'library', 'plus', 'btn quiet')}</div></div><div class="session-tools"><div>${icon('clock', 17)} Rest <b id="rest">${a.rest ? duration(a.rest - Date.now()) : '0:00'}</b> ${btn(a.rest ? 'Clear' : 'Start 60s', 'rest', '', 'textbtn')}</div>${btn('Finish workout', 'finish', 'check', 'btn primary', !count ? 'disabled' : '')}</div>`;
 }
 function trainingDay(s, off) {
   if (off) return historyDay(s,off);
@@ -93,6 +135,10 @@ function progress(s, u) {
 }
 function plan(s) {
   const done = s.habits.filter(x => x.done).length;
+  const workoutIndex = s.workouts.findIndex(w =>
+    w.day === s.day && w.name === routines[s.routine].name && (!w.scheduledTime || w.scheduledTime === s.trainTime)
+  );
+  const workout = s.workouts[workoutIndex];
   const blocks = [{
     t: s.mealTime,
     n: s.planned ? food(s.planned.food).name : 'Choose a meal stop',
@@ -100,10 +146,11 @@ function plan(s) {
     act: 'choose-stop',
     ic: 'nutrition'
   }, {
-    t: s.trainTime,
-    n: routines[s.routine].name,
-    sub: 'Scheduled workout',
-    act: 'schedule',
+    t: s.active?.scheduledTime || s.trainTime,
+    n: s.active?.name || routines[s.routine].name,
+    sub: s.active ? `Resume workout · ${s.active.sets.filter(set=>set.done).length}/${s.active.sets.length} sets done` : workout ? workout.count+(workout.count===1?' set':' sets')+' logged · View history' : 'Start scheduled workout',
+    act: workout && !s.active ? 'training-history' : 'home-workout',
+    id: workout && !s.active ? String(workoutIndex) : '',
     ic: 'train'
   }, ...s.habits.map(h => ({
     t: h.time,

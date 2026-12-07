@@ -47,3 +47,13 @@ test('the historical diary retains portions, micronutrient coverage and the targ
   assert.match(current,/₱400/);
   assert.doesNotMatch(current,/675–975 mg|1.5 servings/);
 });
+
+test('manual portions retain their price, macros and labelled calories in daily history', () => {
+  const s=seed();
+  s.entries=[{id:'manual',cat:'Lunch',qty:1.5,manual:{name:'Packed lunch',price:35,p:12,c:45,f:8,kcal:315}}];
+  const expected={price:52.5,p:18,c:67.5,f:12,kcal:472.5};
+  assert.deepEqual(totals(s.entries),expected);
+  advanceDay(s,localDay(daysAgo(-1,s.day)));
+  assert.deepEqual(totals(historyDay(s,1).entries),expected);
+  assert.equal(totals(s.entries).price,0);
+});

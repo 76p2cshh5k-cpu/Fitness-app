@@ -14,3 +14,59 @@ export const exercises = {
   'Zottman curl': ['Zottman_Curl', 'Stand with a dumbbell in each hand and elbows beside your ribs.', 'Curl palms up, turn palms down at the top, then lower slowly before resetting your grip.'],
   'Single-leg glute bridge': ['Single_Leg_Glute_Bridge', 'Lie on your back, plant one foot and lift the other leg.', 'Press through the planted heel to lift your hips. Keep them level as you lower.']
 };
+
+const coaching = {
+  'Dumbbell press': ['Chest, triceps', 'Incline push-up'],
+  'Seated row': ['Mid-back, biceps', 'Resistance band row'],
+  'Shoulder press': ['Shoulders, triceps', 'Landmine press'],
+  'Goblet squat': ['Quads, glutes', 'Bodyweight squat'],
+  'Romanian deadlift': ['Hamstrings, glutes', 'Dumbbell hip hinge'],
+  'Standing calf raise': ['Calves', 'Seated calf raise'],
+  'Lat pulldown': ['Lats, biceps', 'Assisted pull-up'],
+  'Dumbbell curl': ['Biceps', 'Band curl'],
+  'Lateral raise': ['Side delts', 'Cable lateral raise'],
+  'Face pull': ['Rear delts, upper back', 'Band face pull'],
+  'Pallof press': ['Abdominals, obliques', 'Side plank'],
+  'Zottman curl': ['Biceps, forearms', 'Hammer curl'],
+  'Single-leg glute bridge': ['Glutes, hamstrings', 'Glute bridge']
+};
+
+const bodyweightExamples = [
+  {
+    name: 'Incline push-up',
+    muscles: 'Chest, triceps',
+    setup: 'Place your hands on a stable bench or counter and step back until your body forms a straight line.',
+    motion: 'Lower your chest toward the edge with elbows angled back. Press away without letting your hips sag.',
+    alternative: 'Dumbbell press'
+  },
+  {
+    name: 'Bodyweight squat',
+    muscles: 'Quads, glutes',
+    setup: 'Stand with feet about shoulder-width apart and your toes angled slightly out.',
+    motion: 'Bend your hips and knees together. Keep your whole foot grounded as you lower and stand back up.',
+    alternative: 'Goblet squat'
+  },
+  {
+    name: 'Side plank',
+    muscles: 'Abdominals, obliques',
+    setup: 'Lie on your side with your elbow below your shoulder. Stack your feet or bend your knees for support.',
+    motion: 'Lift your hips into a straight line and breathe steadily. Keep your chest facing forward.',
+    alternative: 'Pallof press'
+  },
+  {
+    name: 'Glute bridge',
+    muscles: 'Glutes, hamstrings',
+    setup: 'Lie on your back with knees bent and both feet flat on the floor.',
+    motion: 'Press through your feet to lift your hips until your shoulders, hips and knees line up. Lower slowly.',
+    alternative: 'Single-leg glute bridge'
+  }
+];
+
+export function exerciseLibrary(s) {
+  const examples = Object.entries(exercises).map(([name,[file,setup,motion]]) => ({
+    name,file,setup,motion,muscles:coaching[name][0],alternative:coaching[name][1]
+  }));
+  const custom = s.customExercises || [];
+  const customNames = new Set(custom.map(exercise => exercise.name.toLowerCase()));
+  return examples.concat(bodyweightExamples.filter(exercise => !customNames.has(exercise.name.toLowerCase())), custom);
+}

@@ -169,10 +169,12 @@ export const snack = {
   f: 8
 };
 export const food = id => meals.find(m => m.id === id) || snack;
-export const energy = m => 4 * (m.p + m.c) + 9 * m.f;
+export const entryFood = entry => entry.manual || food(entry.food);
+export const energy = m => m.kcal ?? (4 * (m.p + m.c) + 9 * m.f);
+export const walkingMetres = meal => meal.min * 75; // Sample distance at 75 metres per minute.
 export const sections = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
-export const goals = ['Build muscle', 'Maintain weight', 'Fat loss', 'Cutting', 'Bulking', 'Lean bulking', 'Dirty bulking', 'Body recomposition'];
-export const goalLabel = goal => ({'Build muscle':'Muscle building','Maintain weight':'Weight maintenance'}[goal] || goal);
+export const goals = ['Maintain weight', 'Fat loss', 'Bulking', 'Body recomposition'];
+export const goalLabel = goal => ({'Build muscle':'Muscle building','Maintain weight':'Maintain weight','Bulking':'Gain weight'}[goal] || goal);
 export function goalFit(m, goal) {
   const kcal = energy(m);
   switch (goal) {
@@ -211,6 +213,8 @@ export const routines = [{
 }];
 export const movements = Object.keys(exercises);
 export const defaultFilters = () => ({
+  term: '',
+  distance: 0,
   cap: 120,
   protein: 0,
   goal: 'Any goal',
@@ -221,11 +225,19 @@ export const defaultFilters = () => ({
   allergen: '',
   gate: 'All gates',
   hours: 'All sample hours',
-  walk: 15,
+
   diet: 'Any diet',
   sort: 'Best overall fit',
   saved: false
 });
+export function mealPickFilters(state, term = '') {
+  return {
+    ...defaultFilters(),
+    term: term.trim(),
+    cap: Math.max(0, Math.round(mealBalance(state).left * 100) / 100),
+    sort: 'Lowest price'
+  };
+}
 export const seed = () => ({
   day: localDay(),
   firstDay: localDay(),
@@ -239,7 +251,7 @@ export const seed = () => ({
     c: 260,
     f: 70,
     water: 2000,
-    goal: 'Build muscle',
+    goal: 'Bulking',
     activity: 'Strength training',
     steps: 8000
   },
@@ -301,6 +313,10 @@ export function read(fallback) {
     state.steps = 6420;
     for (const workout of state.workouts) workout.day = state.day;
   }
+  if (['Build muscle','Lean bulking','Dirty bulking'].includes(state.profile.goal)) state.profile.goal='Bulking';
+  if (state.profile.goal==='Cutting') state.profile.goal='Fat loss';
+  state.theme ??= 'light';
+  state.customExercises ??= [];
   state.limits ??= {};
   state.reminder ??= reminderDefaults();
   const rolled = advanceDay(state);
@@ -317,7 +333,7 @@ export function save(state) {
 }
 export function totals(entries) {
   return entries.reduce((a, e) => {
-    const m = food(e.food);
+    const m = entryFood(e);
     for (const k of ['price', 'p', 'c', 'f']) a[k] += m[k] * e.qty;
     a.kcal += energy(m) * e.qty;
     return a;
@@ -434,11 +450,14 @@ export function matches(state, filters) {
   const remaining = state.profile.budget - totals(state.entries).price;
   function eligible(m) {
     if (m.campus !== (state.campus || 'ust')) return false;
+    const term = (q.term || '').trim().toLowerCase();
+    if (term && ![m.name,m.ingredients,m.stall,m.gate].some(value => value.toLowerCase().includes(term))) return false;
+    if (q.distance && walkingMetres(m) > q.distance) return false;
     const cost = m.price;
     const protein = m.low;
     const calories = energy(m);
     if (cost > q.cap || protein < q.protein || calories < q.calMin || calories > q.calMax) return false;
-    if (m.min > q.walk || q.hours !== 'All sample hours' && !servingAt(m, q.hours, m.min)) return false;
+    if (q.hours !== 'All sample hours' && !servingAt(m, q.hours, m.min)) return false;
     if (q.goal !== 'Any goal' && !goalFit(m, q.goal)) return false;
     if (q.gate !== 'All gates' && m.gate !== q.gate) return false;
     if (q.cat !== 'All meals' && m.cat !== q.cat) return false;
@@ -457,7 +476,7 @@ export function matches(state, filters) {
     return withinBudget + goalMatch + walkMatch + m.low / m.price;
   }
   const sorters = {
-    'Lowest price': (a, b) => a.price - b.price,
+    'Lowest price': (a, b) => a.price - b.price || a.min - b.min,
     'Highest protein': (a, b) => b.low - a.low,
     'Best protein value': (a, b) => a.price / a.low - b.price / b.low,
     'Nearest location': (a, b) => a.min - b.min,
