@@ -21,13 +21,13 @@ const photo = (m, cls = '', loading = 'lazy') => `<img class="${cls}" src="asset
 export const logButton = m => btn('Log 1 serving','quick-log','plus','btn quiet quick-log',`data-id="${m.id}" aria-label="Log 1 serving of ${esc(m.name)}"`);
 function card(m, s, {quickLog = false, compact = false} = {}) {
   const saved = s.saved.includes(m.id);
-  const hours = `${timeText(m.from)}–${m.until}`;
+  const macros = `${m.c} g carbs · ${m.f} g fat`;
   return `<article class="meal-card">
-    <button data-act="meal" data-id="${m.id}" aria-label="View ${esc(m.name)}" aria-description="${money(m.price)} per serving${compact ? '' : `, estimated ${m.low} to ${m.high} grams protein, ${m.min} minute walk, sample hours ${hours}`}." class="card-click">
+    <button data-act="meal" data-id="${m.id}" aria-label="View ${esc(m.name)}" aria-description="${money(m.price)} per serving${compact ? '' : `, estimated ${m.low} to ${m.high} grams protein, ${macros}, about ${energy(m)} kcal`}." class="card-click">
       <div class="card-image">${photo(m)}</div>
       <div class="card-body"><div class="pick-title"><h3>${esc(m.name)}</h3><span class="price">${money(m.price)}</span></div>
-        ${compact ? '' : `<div class="food-stats"><span>Est. ${m.low}–${m.high} g protein</span><span>${m.min} min walk</span></div>
-        <p class="card-source">${esc(m.stall)} · ${m.gate} · ~${energy(m)} kcal</p>`}
+        ${compact ? '' : `<div class="food-stats"><span>Est. ${m.low}–${m.high} g protein</span><span>~${energy(m)} kcal</span></div>
+        <p class="card-source">${macros}</p>`}
       </div>
     </button>
     <button class="save-btn ${saved ? 'is-saved' : ''}" data-act="save" data-id="${m.id}" aria-pressed="${saved}" aria-label="${saved ? 'Unsave' : 'Save'} ${esc(m.name)}">${icon('bookmark', 18)}</button>

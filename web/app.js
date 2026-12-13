@@ -3,11 +3,11 @@ import { activities, calculator, calculatorResult, newCalculator, editMeasuremen
 import {localGreeting,localDay,dateLabel,historyDepth} from './model.js';
 import {campuses,campusFor,nearbyCampus} from './campuses.js';
 import { hydrationForm, budgetForm, updateAllocation, guide, library, customExerciseForm, exerciseResults, goalOptions, balanceText } from './preferences.js';
-import { entryFood, mealBalance, budgetWarning } from './model.js';
+import { entryFood, mealBalance, budgetWarning, discoveryCap, mealCategory } from './model.js';
 import { icon } from './icons.js';
 import { esc, meals, food, totals, energy, money, num, timeText, routines, uid, read, save, seed, goals, defaultFilters, mealPickFilters, sections } from './model.js';
 import { nav, brand, header, btn, ib, link, options, home, mealPickResults, photo } from './ui.js';
-import { searchTimeLabel, goalHint, discovery, results, mealSheet, diary } from './meals.js';
+import { goalHint, discovery, results, mealSheet, diary } from './meals.js';
 import { train, activity, progress, plan, duration, workoutDetails } from './fitness.js';
 let s = read();
 const systemScheme = matchMedia('(prefers-color-scheme: dark)');
@@ -117,7 +117,8 @@ function applyMealPicksLink() {
   if (params.get('from') !== 'today') return;
   u.filters = mealPickFilters(s, params.get('q') || '');
   u.budgetCat = '';
-  u.choseCap = true;
+  u.customCap = null;
+  u.editCap = u.more = false;
 }
 function go(page) {
   if (current() === page) {
@@ -125,12 +126,6 @@ function go(page) {
     return;
   }
   location.hash = page;
-}
-function budgetCap() {
-  if (u.budgetCat && s.limits[u.budgetCat] != null) {
-    return Math.max(0,Math.floor(Math.min(mealBalance(s,u.budgetCat).left,mealBalance(s).left)));
-  }
-  return Math.max(0, Math.min(200, Math.floor((s.profile.budget - totals(s.entries).price) / 5) * 5));
 }
 function render() {
   const focused = document.activeElement?.closest('[data-act]');
@@ -146,9 +141,8 @@ function render() {
     d.initialized=true;
   }
   if (u.page==='discover' && !location.hash.startsWith('#discover?')) void useGrantedLocation();
-  if (u.budgetCat && s.limits[u.budgetCat]==null) {u.budgetCat='';u.choseCap=false;}
-  if (!u.choseCap) u.filters.cap = budgetCap();
-  else if(u.budgetCat) u.filters.cap=Math.min(u.filters.cap,budgetCap());
+  if (u.budgetCat && s.limits[u.budgetCat]==null) {u.budgetCat='';u.customCap=null;}
+  u.filters.cap = discoveryCap(s, u.budgetCat, u.customCap);
   applyAppearance();
   document.title = `Tracked · ${{
     today: 'Today',
@@ -283,10 +277,6 @@ function drawSheet() {
     sheet.innerHTML = sheetHead('Planned meal stop') + `<div class="sheet-content"><h3>${m.name}</h3><p>${timeText(s.mealTime)} · ${s.planned.qty} serving(s) · ${money(m.price * s.planned.qty)}</p><p>Ready to eat? Review the portion and log it to update your diary.</p></div><div class="sheet-actions">${btn('Swap meal', 'swap', '', 'btn quiet')}${btn('Review meal', 'review-planned', '', 'btn primary')}</div>`;
   }
 }
-function mealCategory() {
-  const h = new Date().getHours();
-  return h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h < 17 ? 'Snack' : 'Dinner';
-}
 function recordFood(entry) {
   s.entries.push(entry);
   u.day = 0;
@@ -301,7 +291,7 @@ function openMeal(id, q = 1) {
   if (!meals.some(m => m.id === id)) return;
   u.meal = id;
   u.qty = q;
-  u.cat = u.page === 'discover' ? u.budgetCat || mealCategory() : 'Dinner';
+  u.cat = u.page === 'discover' ? u.budgetCat || mealCategory(u.filters.hours) : 'Dinner';
   u.sourceOpen = false;
   show('meal', id);
 }
@@ -342,9 +332,8 @@ function changed(msg) {
 }
 function applyFilter(el) {
   const key = el.dataset.filter;
-  if (key === 'cap') u.choseCap = true;
+  if (key === 'cap') u.customCap = Number(el.value);
   u.filters[key] = ['cap', 'protein', 'calMin', 'calMax', 'distance'].includes(key) ? Number(el.value) : el.value;
-  if (key === 'hours') $('#search-time').textContent=searchTimeLabel(el.value);
   if (key === 'goal') $('#goal-hint').outerHTML=goalHint(el.value);
   if (key === 'cap') $('#cap-value').textContent = money(u.filters.cap);
   const restoreSort = key === 'sort';
@@ -385,7 +374,7 @@ document.addEventListener('change', e => {
   }
   if(el.name==='appearance'){s.theme=el.value;commit();applyAppearance();return;}
   if (el.name==='enabled' && el.form?.id==='hydration-form') { $('#interval-field').hidden=!el.checked; return; }
-  if (el.id==='budget-category') { u.budgetCat=el.value;u.choseCap=false;render();$('#budget-category')?.focus();return; }
+  if (el.id==='budget-category') { u.budgetCat=el.value;u.customCap=null;render();$('#budget-category')?.focus();return; }
   if (el.id === 'meal-cat') {
     u.cat = el.value;
     const note=$('#meal-limit-note');
@@ -460,7 +449,7 @@ document.addEventListener('submit', e => {
     s.profile.budget=Number(data.budget);
     s.limits=Object.fromEntries(sections.filter(cat=>data[cat]!=='').map(cat=>[cat,Number(data[cat])]));
     if (s.limits[u.budgetCat]==null) u.budgetCat='';
-    u.choseCap=false;closeSheet();changed('Meal budgets saved.');return;
+    u.customCap=null;closeSheet();changed('Meal budgets saved.');return;
   }
   if (form.id === 'hydration-form') {
     s.profile.water=Number(data.target);s.reminder.enabled=Boolean(data.enabled);
@@ -549,7 +538,7 @@ document.addEventListener('click', e => {
     case 'skip-setup':
       s.setupStatus='skipped'; closeSheet(); changed(); break;
     case 'quick-log':
-      if (meals.some(m=>m.id===id)) recordFood({id:uid(),food:id,qty:1,cat:u.budgetCat || mealCategory()});
+      if (meals.some(m=>m.id===id)) recordFood({id:uid(),food:id,qty:1,cat:u.budgetCat || mealCategory(u.filters.hours)});
       break;
     case 'manual-food': show(a); break;
     case 'custom-exercise': case 'library': show(a);break;
@@ -611,19 +600,24 @@ document.addEventListener('click', e => {
         message(adding ? 'Meal saved.' : 'Meal removed from saved.');
         break;
       }
+    case 'edit-cap':
+      u.editCap = !u.editCap;
+      render();
+      break;
     case 'more':
       u.more = !u.more;
       render();
       break;
     case 'reset-filters':
       u.budgetCat='';
-      u.choseCap = false;
+      u.customCap = null;
+      u.editCap = u.more = false;
       u.filters = defaultFilters();
       render();
       break;
     case 'cap100':
-      u.choseCap = true;
-      u.budgetCat='';u.filters.cap = 100;
+      u.customCap = 100;
+      u.budgetCat='';
       render();
       break;
     case 'view':
@@ -821,7 +815,7 @@ window.addEventListener('storage', e => {
   if (e.key === 'baonfit.interview.v1') {
     const oldDay=s.day;
     s = read(s);
-    if(oldDay!==s.day){clearNotice();u.day=u.chartDay=u.activityDay=0;u.choseCap=false;}
+    if(oldDay!==s.day){clearNotice();u.day=u.chartDay=u.activityDay=0;u.customCap=null;}
     closeSheet();
     render();
   }
@@ -841,7 +835,7 @@ function syncDay() {
   clearNotice();
   closeSheet();
   u.day=u.chartDay=u.activityDay=0;
-  u.choseCap=false;
+  u.customCap=null;
   render();
 }
 function scheduleMidnight() {

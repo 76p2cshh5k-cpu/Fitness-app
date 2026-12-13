@@ -1,4 +1,4 @@
-import {mineralSources,entryFood,walkingMetres} from './model.js';
+import {discoveryCap,mineralSources,entryFood,walkingMetres} from './model.js';
 import {campusFor} from './campuses.js';
 import {goalOptions,balanceText} from './preferences.js';
 import {commonAllergens,diets,mealBalance} from './model.js';
@@ -11,27 +11,36 @@ function goalHint(goal) {
   return `<div id="goal-hint">${hints[goal]?`<p class="fine">Sample meal match · ${hints[goal]}</p>`:''}</div>`;
 }
 function timeField(current) {
-  return `<label class="field">Serving time<select data-filter="hours">${servingTimes.map((v,i)=>
-    `<option value="${v}"${v===current?' selected':''}>${i?timeText(v):v}</option>`).join('')}</select><small>Includes the walk from the gate.</small></label>`;
-}
-export function searchTimeLabel(hours) {
-  const label = hours === 'All sample hours' ? hours : 'Sample '+timeText(hours);
-  return dateLabel(0,{weekday:'short'})+' · '+label;
+  return `<select class="time-picker" aria-label="Serving time including walk from gate" data-filter="hours">${servingTimes.map((v,i)=>
+    `<option value="${v}"${v===current?' selected':''}>${i?'Sample '+timeText(v):v}</option>`).join('')}</select>`;
 }
 function discovery(s, u) {
   const q = u.filters,
     left = s.profile.budget - totals(s.entries).price;
   const campus=campusFor(s.campus);
   const areaButton=btn((campus.listed?'UST · Dapitan gate':campus.label)+icon('down',14),'location','pin','area-picker','aria-label="Change search area, '+campus.name+'"') ;
-  const context=`<div class="search-context">${areaButton}<span id="search-time">${campus.listed?searchTimeLabel(q.hours):'Search area'}</span></div>`;
+  const context=`<div class="search-context">${areaButton}${campus.listed?timeField(q.hours):'<span>Search area</span>'}</div>`;
   if (!campus.listed) return title('Find a meal', '')+
     `<section class="search-panel">${context}<div class="coverage-empty"><h2>No listings in this area yet</h2><p>UST is the only campus with sample meals.</p>${btn('Browse UST meals','select-campus','discover','btn primary','data-id="ust"')}</div></section>`;
-  return title('Meals near Dapitan', '', btn('Saved', 'saved-filter', 'bookmark', 'btn quiet ' + (q.saved ? 'active' : ''), `aria-pressed="${q.saved}"`)) + `<section class="search-panel">${context}<label class="field discover-search">Search food<input type="search" data-filter="term" value="${esc(q.term)}" placeholder="Meal, ingredient or stall"></label><div class="main-filters discovery-primary"><label class="field range-field"><span>Meal budget <strong id="cap-value">${money(q.cap)}</strong></span><input aria-label="Meal budget" type="range" min="0" max="${u.budgetCat?Math.max(0,Math.floor(Math.min(left,mealBalance(s,u.budgetCat).left))):Math.max(200,q.cap)}" step="${u.budgetCat?1:q.cap%5===0?5:Number.isInteger(q.cap)?1:0.01}" value="${q.cap}" data-filter="cap"><small class="cap-balance ${left<0?'over-limit':''}">${money(s.profile.budget-left)} spent · ${money(Math.abs(left))} ${left >= 0 ? 'left in your daily budget' : 'over your daily budget'}</small></label><label class="field">Minimum protein<select data-filter="protein">${[0, 10, 15, 20, 25, 30, 35].map(v => `<option value="${v}"${q.protein === v ? ' selected' : ''}>${v ? v + ' g or more' : 'Any amount'}</option>`).join('')}</select></label><label class="field">Walk from Dapitan<select data-filter="distance">${[0,5,10,15].map(minutes => {
-      const distance = walkingMetres({min:minutes});
-      return `<option value="${distance}"${q.distance===distance?' selected':''}>${minutes ? `Up to ${minutes} min` : 'Any walk'}</option>`;
-    }).join('')}</select></label></div>${goalHint(q.goal)}<div class="budget-tools">${Object.keys(s.limits).length?`<label class="field">Use budget<select id="budget-category"><option value="">Daily food budget</option>${sections.filter(cat=>s.limits[cat]!=null).map(cat=>`<option value="${cat}" ${u.budgetCat===cat?'selected':''}>${cat} · ${balanceText(mealBalance(s,cat).left)}</option>`).join('')}</select></label>`:''}${btn('Meal budgets','budgets','wallet','textbtn')}</div><div class="filter-foot">${btn(u.more ? 'Fewer filters' : 'More filters', 'more', 'sliders', 'textbtn', `aria-expanded="${u.more}"`)}${btn('Reset filters', 'reset-filters', '', 'textbtn')}</div>${u.more ? `<div class="extra-filters">
+  return title('Meals near Dapitan', '', btn('Saved', 'saved-filter', 'bookmark', 'btn quiet ' + (q.saved ? 'active' : ''), `aria-pressed="${q.saved}"`)) + `<section class="search-panel">${context}
+  <div class="discovery-controls">
+    <input class="discover-search" aria-label="Search food" type="search" data-filter="term" value="${esc(q.term)}" placeholder="Meal, ingredient or stall">
+    <div class="discovery-primary">
+      <button data-act="edit-cap" aria-expanded="${!!u.editCap}"><span>${u.budgetCat || 'Budget'}</span><strong id="cap-value">${money(q.cap)}</strong>${icon('down',14)}</button>
+      <label>Min protein<select aria-label="Minimum protein" data-filter="protein">${[0,10,15,20,25,30,35].map(v=>`<option value="${v}"${q.protein===v?' selected':''}>${v?v+' g+':'Any'}</option>`).join('')}</select></label>
+      <label>Max walk<select aria-label="Walk from Dapitan" data-filter="distance">${[0,5,10,15].map(minutes=>{
+        const distance=walkingMetres({min:minutes});
+        return `<option value="${distance}"${q.distance===distance?' selected':''}>${minutes?minutes+' min':'Any'}</option>`;
+      }).join('')}</select></label>
+    </div>
+  </div>
+  ${u.editCap?`<div class="budget-tools"><label class="field range-field">Meal budget
+    <input type="range" min="0" max="${u.budgetCat?discoveryCap(s,u.budgetCat):Math.max(200,q.cap,left)}" step="${Number.isInteger(q.cap)?1:0.01}" value="${q.cap}" data-filter="cap">
+    <small class="cap-balance ${left<0?'over-limit':''}">${money(s.profile.budget-left)} spent · ${money(Math.abs(left))} ${left>=0?'left in your daily budget':'over your daily budget'}</small></label>
+    ${Object.keys(s.limits).length?`<label class="field">Use budget<select id="budget-category"><option value="">Daily food budget</option>${sections.filter(cat=>s.limits[cat]!=null).map(cat=>`<option value="${cat}" ${u.budgetCat===cat?'selected':''}>${cat} · ${balanceText(mealBalance(s,cat).left)}</option>`).join('')}</select></label>`:''}${btn('Meal budgets','budgets','wallet','textbtn')}</div>`:''}
+  ${goalHint(q.goal)}<div class="filter-foot">${btn(u.more ? 'Fewer filters' : 'More filters', 'more', 'sliders', 'textbtn', `aria-expanded="${u.more}"`)}${btn('Reset filters', 'reset-filters', '', 'textbtn')}</div>${u.more ? `<div class="extra-filters">
  <label class="field">Fitness goal<select data-filter="goal">${goalOptions(['Any goal', ...goals],q.goal)}</select></label><label class="field">Minimum kcal<input type="number" min="0" max="2000" data-filter="calMin" value="${q.calMin}"></label><label class="field">Maximum kcal<input type="number" min="0" max="2500" data-filter="calMax" value="${q.calMax}"></label>
- <label class="field">Nutrients<select data-filter="macro"><option>Any nutrient</option><optgroup label="Macronutrients">${options(['Lower fat','More protein','Fewer carbs'],q.macro)}</optgroup><optgroup label="Minerals · ingredient sources">${options(Object.keys(mineralSources),q.macro)}</optgroup></select></label>${field('Meal category', 'cat', ['All meals', 'Rice bowl', 'Rice plate', 'Breakfast'], q.cat)}<label class="field">Allergens<select data-filter="allergen"><option value="">No exclusion</option>${commonAllergens.map(a=>`<option value="${esc(a)}"${q.allergen===a?' selected':''}>Exclude ${esc(a)}</option>`).join('')}</select></label>${field('Stall area', 'gate', ['All gates', 'Dapitan', 'P. Noval', 'Lacson', 'España'], q.gate)}${field('Diet', 'diet', diets, q.diet)}${timeField(q.hours)}</div>` : ''}</section><div id="results">${results(s, u)}</div>`;
+ <label class="field">Nutrients<select data-filter="macro"><option>Any nutrient</option><optgroup label="Macronutrients">${options(['Lower fat','More protein','Fewer carbs'],q.macro)}</optgroup><optgroup label="Minerals · ingredient sources">${options(Object.keys(mineralSources),q.macro)}</optgroup></select></label>${field('Meal category', 'cat', ['All meals', 'Rice bowl', 'Rice plate', 'Breakfast'], q.cat)}<label class="field">Allergens<select data-filter="allergen"><option value="">No exclusion</option>${commonAllergens.map(a=>`<option value="${esc(a)}"${q.allergen===a?' selected':''}>Exclude ${esc(a)}</option>`).join('')}</select></label>${field('Stall area', 'gate', ['All gates', 'Dapitan', 'P. Noval', 'Lacson', 'España'], q.gate)}${field('Diet', 'diet', diets, q.diet)}</div>` : ''}</section><div id="results">${results(s, u)}</div>`;
 }
 function mapView(ms, qty) {
   return `<div class="sim-map"><svg viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true"><defs><pattern id="blocks" width="51" height="43" patternUnits="userSpaceOnUse" patternTransform="rotate(-12)"><rect width="51" height="43" fill="#f7f4e7"/><rect x="3" y="3" width="44" height="36" rx="3" fill="#dedfd0"/></pattern></defs><rect width="600" height="300" fill="url(#blocks)"/><path d="m115 103 305-57 51 153-311 69z" fill="#cbdfbb" stroke="#faf8ea" stroke-width="14"/><path d="m63 0 87 300M402 0l98 300M0 105 600 5M0 282 600 170" stroke="#fff9df" stroke-width="11" fill="none"/></svg><span class="map-campus">UST campus</span>${ms.map(m => `<button style="left:${m.x}%;top:${m.y}%" data-act="meal" data-id="${m.id}" aria-label="View ${m.name}, ${money(m.price * qty)}">${money(m.price * qty)}</button>`).join('')}</div><p class="fine">Illustrative map and walking times from Dapitan gate.</p><div class="map-list">${ms.map(m => `<div class="map-result"><button class="list-row" data-act="meal" data-id="${m.id}"><span>${esc(m.name)}<small>Est. ${m.low * qty}–${m.high * qty} g protein · ${m.min} min walk · ${m.gate}</small></span><b>${money(m.price * qty)}</b>${icon('next', 16)}</button>${logButton(m)}</div>`).join('')}</div>`;

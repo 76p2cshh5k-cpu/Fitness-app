@@ -230,11 +230,21 @@ export const defaultFilters = () => ({
   sort: 'Best overall fit',
   saved: false
 });
+export function discoveryCap(state, category, customCap) {
+  if (!category && customCap != null) return customCap;
+  const daily = mealBalance(state).left;
+  const available = category ? Math.min(daily, mealBalance(state, category).left, customCap ?? Infinity) : daily;
+  return Math.max(0, Math.round(available * 100) / 100);
+}
+export function mealCategory(hours, localHour = new Date().getHours()) {
+  const h = !hours || hours === 'All sample hours' ? localHour : Number(hours.split(':')[0]);
+  return h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h < 17 ? 'Snack' : 'Dinner';
+}
 export function mealPickFilters(state, term = '') {
   return {
     ...defaultFilters(),
     term: term.trim(),
-    cap: Math.max(0, Math.round(mealBalance(state).left * 100) / 100),
+    cap: discoveryCap(state),
     sort: 'Lowest price'
   };
 }
