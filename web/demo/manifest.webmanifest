@@ -1,0 +1,16 @@
+{
+  "name": "Tracked",
+  "short_name": "Tracked",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#174A36",
+  "theme_color": "#174A36",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
